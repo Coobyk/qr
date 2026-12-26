@@ -12,6 +12,7 @@
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "smoke": "bun scripts/smoke.ts",
+    "setup:cloudflare": "bun scripts/setup-cloudflare.ts",
     "check": "bun run typecheck && bun test && bun run build"
   },
   "dependencies": {

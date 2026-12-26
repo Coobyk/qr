@@ -61,6 +61,21 @@ bunx wrangler pages deploy dist --project-name=qr --branch=main
 `qr.coobyk.com` to `qr.pages.dev` in the `coobyk.com` zone (Pages custom domains added through the API do not
 create the DNS record themselves).
 
+`scripts/setup-cloudflare.ts` does the one-time setup — creates the Pages project, the CNAME, and the custom
+domain attachment:
+
+```bash
+CLOUDFLARE_API_TOKEN=... bun run setup:cloudflare            # add --dry-run to preview
+```
+
+The token needs **Account → Cloudflare Pages: Edit**, **Zone → DNS: Edit** and **Zone → Zone: Read** for the
+`coobyk.com` zone. Then store the same token and the account id as repository secrets:
+
+```bash
+gh secret set CLOUDFLARE_API_TOKEN --repo Coobyk/qr
+gh secret set CLOUDFLARE_ACCOUNT_ID --repo Coobyk/qr
+```
+
 ## Project layout
 
 ```
