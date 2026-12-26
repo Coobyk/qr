@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#000000" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>QR Generator — qr.coobyk.com</title>
+    <meta
+      name="description"
+      content="Generate crisp QR codes for links and text. Pick a size, margin, and colors, then download PNG or SVG. Runs entirely in your browser."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href="https://qr.coobyk.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Coobyk" />
+    <meta property="og:title" content="QR Generator — qr.coobyk.com" />
+    <meta
+      property="og:description"
+      content="Generate crisp QR codes for links and text. PNG + SVG downloads. No tracking, no uploads."
+    />
+    <meta property="og:url" content="https://qr.coobyk.com/" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="stylesheet" href="/assets/styles.css" />
+    <script type="module" src="/assets/app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#generator">Skip to generator</a>
+
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="qr.coobyk.com">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 11 11" shape-rendering="crispEdges" focusable="false">
+            <path
+              d="M0 0h3v1H0zM0 2h3v1H0zM0 0h1v3H0zM2 0h1v3H2zM1 1h1v1H1zM8 0h3v1H8zM8 2h3v1H8zM8 0h1v3H8zM10 0h1v3h-1zM9 1h1v1H9zM0 8h3v1H0zM0 10h3v1H0zM0 8h1v3H0zM2 8h1v3H2zM1 9h1v1H1zM5 0h1v1H5zM6 1h1v2H6zM4 3h1v1H4zM7 3h1v1H7zM5 4h1v2H5zM8 4h1v1H8zM9 5h1v2H9zM6 6h2v1H6zM4 6h1v1H4zM5 8h1v1H5zM7 8h1v2H7zM4 9h1v1H4zM9 8h2v1H9zM8 10h2v1H8zM5 10h1v1H5z"
+            />
+          </svg>
+        </span>
+        <span class="brand-name">qr</span>
+        <span class="brand-host">qr.coobyk.com</span>
+      </a>
+      <a class="header-link" href="https://coobyk.com">by Coobyk ↗</a>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="eyebrow">// qr generator</p>
+        <h1 class="hero-title">QR<span class="cursor" aria-hidden="true"></span></h1>
+        <p class="hero-lead">
+          Paste a link or some text and get a crisp QR code. Everything is generated in your browser — nothing
+          leaves your device.
+        </p>
+        <ul class="hero-meta" aria-label="Highlights">
+          <li>no tracking</li>
+          <li>no uploads</li>
+          <li>png + svg</li>
+          <li>free forever</li>
+        </ul>
+      </section>
+
+      <section class="tool" id="generator" aria-label="QR code generator">
+        <div class="panel preview-panel">
+          <div class="panel-bar">
+            <span>Preview</span>
+            <span class="panel-bar-meta" id="preview-dims">— × —</span>
+          </div>
+          <div class="preview-stage">
+            <div class="preview-frame" id="preview-frame">
+              <div class="preview-qr" id="preview" aria-live="polite"></div>
+              <p class="preview-error" id="preview-error" hidden></p>
+            </div>
+          </div>
+          <div class="preview-footer">
+            <p class="hint" id="status">Starting up…</p>
+            <p class="hint hint-warn" id="contrast-warning" hidden></p>
+            <div class="downloads">
+              <button type="button" class="btn btn-primary" id="download-png" disabled>Download PNG</button>
+              <button type="button" class="btn" id="download-svg" disabled>Download SVG</button>
+            </div>
+          </div>
+        </div>
+
+        <form class="panel controls-panel" id="controls" novalidate>
+          <div class="control">
+            <div class="control-head">
+              <label class="control-label" for="content">Content</label>
+              <span class="control-value" id="content-count">0 chars</span>
+            </div>
+            <textarea
+              id="content"
+              class="content-input"
+              rows="3"
+              placeholder="https://coobyk.com"
+              spellcheck="false"
+              autocomplete="off"
+              autocapitalize="off"
+            ></textarea>
+          </div>
+
+          <div class="control" role="group" aria-labelledby="ecc-label">
+            <div class="control-head">
+              <span class="control-label" id="ecc-label">Error correction</span>
+              <span class="control-value" id="ecc-hint">15% recovery</span>
+            </div>
+            <div class="chips" id="ecc-chips">
+              <button type="button" class="chip" data-ecc="L" aria-pressed="false" title="Recovers about 7% of damage">L</button>
+              <button type="button" class="chip" data-ecc="M" aria-pressed="true" title="Recovers about 15% of damage">M</button>
+              <button type="button" class="chip" data-ecc="Q" aria-pressed="false" title="Recovers about 25% of damage">Q</button>
+              <button type="button" class="chip" data-ecc="H" aria-pressed="false" title="Recovers about 30% of damage">H</button>
+            </div>
+          </div>
+
+          <div class="control">
+            <div class="control-head">
+              <label class="control-label" for="size">Size</label>
+              <output class="control-value" id="size-value" for="size">512 px</output>
+            </div>
+            <input type="range" id="size" min="128" max="1024" step="32" value="512" />
+          </div>
+
+          <div class="control">
+            <div class="control-head">
+              <label class="control-label" for="margin">Quiet zone</label>
+              <output class="control-value" id="margin-value" for="margin">4 modules</output>
+            </div>
+            <input type="range" id="margin" min="0" max="8" step="1" value="4" />
+          </div>
+
+          <div class="control" role="group" aria-labelledby="colors-label">
+            <div class="control-head">
+              <span class="control-label" id="colors-label">Colors</span>
+              <span class="control-value" id="contrast-value">21:1</span>
+            </div>
+            <div class="colors-grid">
+              <div class="color-field">
+                <span class="color-swatch">
+                  <input type="color" id="foreground" value="#000000" />
+                </span>
+                <span class="color-meta">
+                  <label class="color-label" for="foreground">Ink</label>
+                  <span class="color-value" id="foreground-value">#000000</span>
+                </span>
+              </div>
+              <div class="color-field">
+                <span class="color-swatch">
+                  <input type="color" id="background" value="#ffffff" />
+                </span>
+                <span class="color-meta">
+                  <label class="color-label" for="background">Paper</label>
+                  <span class="color-value" id="background-value">#ffffff</span>
+                </span>
+              </div>
+            </div>
+            <div class="chips presets" id="presets" role="group" aria-label="Color presets">
+              <button type="button" class="chip preset" data-fg="#000000" data-bg="#ffffff" aria-pressed="true">
+                <span class="preset-dots" aria-hidden="true"><i class="dot-black"></i><i class="dot-white"></i></span>
+                Classic
+              </button>
+              <button type="button" class="chip preset" data-fg="#ffffff" data-bg="#000000" aria-pressed="false">
+                <span class="preset-dots" aria-hidden="true"><i class="dot-white"></i><i class="dot-black"></i></span>
+                Inverted
+              </button>
+              <button type="button" class="chip preset" data-fg="#262626" data-bg="#f5f5f5" aria-pressed="false">
+                <span class="preset-dots" aria-hidden="true"><i class="dot-soft-fg"></i><i class="dot-soft-bg"></i></span>
+                Soft
+              </button>
+              <button type="button" class="chip preset" data-fg="#d4d4d4" data-bg="#111111" aria-pressed="false">
+                <span class="preset-dots" aria-hidden="true"><i class="dot-night-fg"></i><i class="dot-night-bg"></i></span>
+                Night
+              </button>
+            </div>
+            <label class="check">
+              <input type="checkbox" id="transparent" />
+              Transparent background
+            </label>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>© 2026 Coobyk</span>
+      <span class="footer-links">
+        <a href="https://github.com/Coobyk/qr">github.com/Coobyk/qr ↗</a>
+        <a href="https://coobyk.com">coobyk.com ↗</a>
+      </span>
+    </footer>
+  </body>
+</html>

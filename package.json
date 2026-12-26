@@ -1,0 +1,26 @@
+{
+  "name": "qr",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A tiny, browser-only QR code generator for qr.coobyk.com",
+  "license": "MIT",
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "dev": "bun scripts/dev.ts",
+    "preview": "bun scripts/serve.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "smoke": "bun scripts/smoke.ts",
+    "check": "bun run typecheck && bun test && bun run build"
+  },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "jsqr": "^1.4.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2"
+  }
+}
