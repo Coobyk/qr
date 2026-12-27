@@ -174,7 +174,8 @@ async function run(): Promise<void> {
 
     await page.click('#shape-chips [data-shape="rounded"]');
     const roundedPath = (await page.locator("#preview svg path").getAttribute("d")) ?? "";
-    assert.match(roundedPath, /A0\.34 0\.34 0 0 [01]/, "rounded style should use rounded blob arcs");
+    assert.match(roundedPath, /A0\.5 0\.5 0 0 1/, "rounded style should use round outer arcs");
+    assert.match(roundedPath, /A0\.22 0\.22 0 0 0/, "rounded style should use tighter inner arcs");
     assert.ok(roundedPath.includes("L"), "rounded blobs should include fillet lines");
 
     await page.check("#gradient");

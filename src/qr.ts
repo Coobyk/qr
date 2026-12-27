@@ -255,7 +255,8 @@ function circlePath(centerX: number, centerY: number, radius: number): string {
   return `M${centerX - radius} ${centerY}a${radius} ${radius} 0 1 0 ${radius * 2} 0a${radius} ${radius} 0 1 0 -${radius * 2} 0z`;
 }
 
-const BLOB_RADIUS = 0.34;
+const BLOB_RADIUS = 0.5;
+const BLOB_INNER_RADIUS = 0.22;
 
 interface GridVertex {
   x: number;
@@ -275,7 +276,7 @@ interface BlobCorner {
   sweep: 0 | 1;
 }
 
-function roundedLoopPath(loop: GridVertex[], radius: number): string {
+function roundedLoopPath(loop: GridVertex[]): string {
   const count = loop.length;
   const corners: BlobCorner[] = [];
 
@@ -294,8 +295,8 @@ function roundedLoopPath(loop: GridVertex[], radius: number): string {
 
     const lengthIn = Math.abs(current.x - previous.x) + Math.abs(current.y - previous.y);
     const lengthOut = Math.abs(next.x - current.x) + Math.abs(next.y - current.y);
-    const cornerRadius = Math.min(radius, lengthIn / 2, lengthOut / 2);
     const clockwise = inX * outY - inY * outX > 0;
+    const cornerRadius = Math.min(clockwise ? BLOB_RADIUS : BLOB_INNER_RADIUS, lengthIn / 2, lengthOut / 2);
 
     corners.push({
       entryX: current.x - inX * cornerRadius,
@@ -403,7 +404,7 @@ export function toBlobPath(qr: QrCode): string {
       }
 
       if (loop.length >= 4) {
-        parts.push(roundedLoopPath(loop, BLOB_RADIUS));
+        parts.push(roundedLoopPath(loop));
       }
     }
   }
