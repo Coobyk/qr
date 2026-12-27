@@ -12,7 +12,7 @@
     <title>QR Generator — qr.coobyk.com</title>
     <meta
       name="description"
-      content="Generate crisp QR codes for links and text. Pick a size, margin, and colors, then download PNG or SVG. Runs entirely in your browser."
+      content="Generate crisp QR codes for links and text. Pick a size, margin, and colors, then copy the PNG or SVG. Runs entirely in your browser."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href="https://qr.coobyk.com/" />
@@ -21,7 +21,7 @@
     <meta property="og:title" content="QR Generator — qr.coobyk.com" />
     <meta
       property="og:description"
-      content="Generate crisp QR codes for links and text. PNG + SVG downloads. No tracking, no uploads."
+      content="Generate crisp QR codes for links and text. Copy the PNG or SVG. No tracking, no uploads."
     />
     <meta property="og:url" content="https://qr.coobyk.com/" />
     <meta name="twitter:card" content="summary" />
@@ -76,10 +76,11 @@
           <div class="preview-footer">
             <p class="hint" id="status">Starting up…</p>
             <p class="hint hint-warn" id="contrast-warning" hidden></p>
-            <div class="downloads">
-              <button type="button" class="btn btn-primary" id="download-png" disabled>Download PNG</button>
-              <button type="button" class="btn" id="download-svg" disabled>Download SVG</button>
+            <div class="actions">
+              <button type="button" class="btn btn-primary" id="copy-png" disabled>Copy PNG</button>
+              <button type="button" class="btn" id="copy-svg" disabled>Copy SVG</button>
             </div>
+            <p class="hint" id="copy-feedback" role="status" aria-live="polite" hidden></p>
           </div>
         </div>
 

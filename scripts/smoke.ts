@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import jsQR from "jsqr";
 import { chromium } from "playwright";
@@ -51,7 +51,7 @@ async function run(): Promise<void> {
   try {
     const context = await browser.newContext({
       viewport: { width: 1280, height: 1000 },
-      acceptDownloads: true,
+      permissions: ["clipboard-read", "clipboard-write"],
     });
     const page = await context.newPage();
 
@@ -67,10 +67,10 @@ async function run(): Promise<void> {
     assert.equal(response?.status(), 200, "index should respond 200");
     assert.match(await page.title(), /QR Generator/);
     assert.equal(await page.locator("#preview svg").count(), 1, "sample preview should render");
-    assert.equal(await page.locator("#download-png").isDisabled(), true, "downloads start disabled");
+    assert.equal(await page.locator("#copy-png").isDisabled(), true, "copy buttons start disabled");
 
     await page.fill("#content", payload);
-    await page.waitForSelector("#download-png:not([disabled])");
+    await page.waitForSelector("#copy-png:not([disabled])");
 
     assert.match(await page.locator("#status").innerText(), /ECC M/);
     const mediumDims = await page.locator("#preview-dims").innerText();
@@ -136,22 +136,45 @@ async function run(): Promise<void> {
 
     await page.screenshot({ path: path.join(artifactsDir, "desktop.png"), fullPage: true });
 
-    const [svgDownload] = await Promise.all([page.waitForEvent("download"), page.click("#download-svg")]);
-    const svgPath = path.join(artifactsDir, "qr-code.svg");
-    await svgDownload.saveAs(svgPath);
-    const svgText = await readFile(svgPath, "utf8");
+    await page.click("#copy-svg");
+    await page.waitForSelector("#copy-feedback:not([hidden])");
+    const copiedSvg = await page.evaluate(() => navigator.clipboard.readText());
 
-    assert.match(svgText, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
-    assert.ok(svgText.includes('width="1024"'), "svg should carry the chosen pixel size");
-    assert.ok(svgText.includes('height="1024"'), "svg should carry the chosen pixel size");
-    assert.match(svgText, /viewBox="0 0 \d+ \d+"/);
-    assert.ok(svgText.includes('fill="#000000"'));
-    assert.ok(svgText.includes('fill="#ffffff"'));
+    assert.match(copiedSvg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+    assert.ok(copiedSvg.includes('width="1024"'), "svg should carry the chosen pixel size");
+    assert.ok(copiedSvg.includes('height="1024"'), "svg should carry the chosen pixel size");
+    assert.match(copiedSvg, /viewBox="0 0 \d+ \d+"/);
+    assert.ok(copiedSvg.includes('fill="#000000"'));
+    assert.ok(copiedSvg.includes('fill="#ffffff"'));
+    assert.match(await page.locator("#copy-feedback").innerText(), /SVG/);
 
-    const [pngDownload] = await Promise.all([page.waitForEvent("download"), page.click("#download-png")]);
-    const pngPath = path.join(artifactsDir, "qr-code.png");
-    await pngDownload.saveAs(pngPath);
-    const pngBytes = await readFile(pngPath);
+    await page.click("#copy-png");
+    await page.waitForFunction(() => document.querySelector("#copy-feedback")?.textContent?.includes("PNG"));
+    const copiedPng = await page.evaluate(async () => {
+      const items = await navigator.clipboard.read();
+
+      for (const item of items) {
+        if (!item.types.includes("image/png")) {
+          continue;
+        }
+
+        const blob = await item.getType("image/png");
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let binary = "";
+
+        for (let offset = 0; offset < bytes.length; offset += 0x4000) {
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x4000));
+        }
+
+        return btoa(binary);
+      }
+
+      return null;
+    });
+
+    assert.ok(copiedPng !== null, "clipboard should contain an image/png item");
+    const pngBytes = Buffer.from(copiedPng, "base64");
+    await writeFile(path.join(artifactsDir, "copied.png"), pngBytes);
 
     assert.equal(pngBytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", "PNG magic bytes");
     assert.equal(pngBytes.readUInt32BE(16), 1024, "PNG width");
@@ -189,16 +212,16 @@ async function run(): Promise<void> {
     const rawBytes = Uint8Array.from(atob(raster.data), (char) => char.charCodeAt(0));
     const decoded = jsQR(new Uint8ClampedArray(rawBytes.buffer), raster.width, raster.height);
 
-    assert.equal(decoded?.data, payload, "downloaded PNG should decode back to the input text");
+    assert.equal(decoded?.data, payload, "copied PNG should decode back to the input text");
 
     await page.goto(`${baseUrl}?text=${encodeURIComponent(payload)}`, { waitUntil: "networkidle" });
     assert.equal(await page.inputValue("#content"), payload, "text query parameter should prefill the input");
-    assert.equal(await page.locator("#download-png").isDisabled(), false);
+    assert.equal(await page.locator("#copy-png").isDisabled(), false);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(baseUrl, { waitUntil: "networkidle" });
     await page.fill("#content", payload);
-    await page.waitForSelector("#download-png:not([disabled])");
+    await page.waitForSelector("#copy-png:not([disabled])");
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 0, `mobile layout overflows horizontally by ${overflow}px`);
@@ -213,11 +236,11 @@ async function run(): Promise<void> {
     console.log("Smoke check passed:");
     console.log("  · page renders and generates a QR code from input");
     console.log("  · ECC, size, margin, color presets, transparency, contrast warning all work");
-    console.log("  · SVG download is 1024×1024 and well-formed");
-    console.log("  · PNG download is 1024×1024 and decodes back to the input text");
+    console.log("  · Copy SVG puts a well-formed 1024px SVG on the clipboard");
+    console.log("  · Copy PNG puts a 1024×1024 PNG on the clipboard that decodes back to the input text");
     console.log("  · ?text= deep link prefills the input");
     console.log("  · mobile viewport (390px) has no horizontal overflow");
-    console.log(`  · screenshots + downloads written to ${artifactsDir}`);
+    console.log(`  · screenshots + copied PNG written to ${artifactsDir}`);
   } finally {
     await browser.close();
     server.stop(true);

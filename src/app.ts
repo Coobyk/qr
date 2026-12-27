@@ -49,8 +49,9 @@ const preview = queryElement<HTMLDivElement>("#preview");
 const previewError = queryElement<HTMLParagraphElement>("#preview-error");
 const previewDims = queryElement<HTMLSpanElement>("#preview-dims");
 const status = queryElement<HTMLParagraphElement>("#status");
-const downloadPngButton = queryElement<HTMLButtonElement>("#download-png");
-const downloadSvgButton = queryElement<HTMLButtonElement>("#download-svg");
+const copyPngButton = queryElement<HTMLButtonElement>("#copy-png");
+const copySvgButton = queryElement<HTMLButtonElement>("#copy-svg");
+const copyFeedback = queryElement<HTMLParagraphElement>("#copy-feedback");
 
 interface GeneratorState {
   text: string;
@@ -86,9 +87,9 @@ const state: GeneratorState = {
 let currentQr: QrCode | null = null;
 let currentIsSample = true;
 
-function setDownloadsEnabled(enabled: boolean): void {
-  downloadPngButton.disabled = !enabled;
-  downloadSvgButton.disabled = !enabled;
+function setActionsEnabled(enabled: boolean): void {
+  copyPngButton.disabled = !enabled;
+  copySvgButton.disabled = !enabled;
 }
 
 function formatContrast(ratio: number): string {
@@ -141,8 +142,8 @@ function render(): void {
     previewError.textContent =
       error instanceof QrInputError ? error.message : "Something went wrong while generating this QR code.";
     previewDims.textContent = "— × —";
-    status.textContent = "No QR code to download yet.";
-    setDownloadsEnabled(false);
+    status.textContent = "No QR code to copy yet.";
+    setActionsEnabled(false);
     return;
   }
 
@@ -158,20 +159,89 @@ function render(): void {
     ? "Sample preview — start typing to generate your own."
     : `v${qr.version} · ${qr.size} × ${qr.size} modules with quiet zone · ECC ${qr.errorCorrection} · ${state.size} px export`;
 
-  setDownloadsEnabled(!isSample);
+  setActionsEnabled(!isSample);
 }
 
-function saveBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
+const COPY_FEEDBACK_MS = 3200;
+const copyLabels = new Map<HTMLButtonElement, string>([
+  [copyPngButton, copyPngButton.textContent ?? "Copy PNG"],
+  [copySvgButton, copySvgButton.textContent ?? "Copy SVG"],
+]);
+let feedbackTimer: number | undefined;
 
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.rel = "noopener";
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+function showFeedback(message: string): void {
+  copyFeedback.textContent = message;
+  copyFeedback.hidden = false;
+
+  if (feedbackTimer !== undefined) {
+    window.clearTimeout(feedbackTimer);
+  }
+
+  feedbackTimer = window.setTimeout(() => {
+    copyFeedback.hidden = true;
+  }, COPY_FEEDBACK_MS);
+}
+
+function flashCopied(button: HTMLButtonElement, message: string): void {
+  button.textContent = "Copied";
+
+  window.setTimeout(() => {
+    button.textContent = copyLabels.get(button) ?? button.textContent;
+  }, 1600);
+
+  showFeedback(message);
+}
+
+async function copyPng(): Promise<void> {
+  if (currentQr === null || currentIsSample) {
+    return;
+  }
+
+  if (typeof ClipboardItem === "undefined" || navigator.clipboard?.write === undefined) {
+    showFeedback("This browser can't copy images — try Copy SVG instead.");
+    return;
+  }
+
+  const canvas = document.createElement("canvas");
+  let png: Promise<Blob>;
+
+  try {
+    drawToCanvas(currentQr, canvas, state.size);
+    png = new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob === null) {
+          reject(new Error("PNG encoding failed"));
+          return;
+        }
+
+        resolve(blob);
+      }, "image/png");
+    });
+  } catch {
+    showFeedback("Could not render the PNG in this browser.");
+    return;
+  }
+
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    flashCopied(copyPngButton, `Copied a ${state.size} × ${state.size} PNG to the clipboard.`);
+  } catch {
+    png.catch(() => undefined);
+    showFeedback("Clipboard access was blocked — check your browser permissions.");
+  }
+}
+
+async function copySvg(): Promise<void> {
+  if (currentQr === null || currentIsSample) {
+    return;
+  }
+
+  try {
+    await navigator.clipboard.writeText(toSvg(currentQr, state.size));
+    flashCopied(copySvgButton, `Copied the ${state.size} px SVG to the clipboard.`);
+  } catch {
+    showFeedback("Clipboard access was blocked — check your browser permissions.");
+  }
 }
 
 function syncUrl(): void {
@@ -251,37 +321,12 @@ transparentInput.addEventListener("change", () => {
   render();
 });
 
-downloadSvgButton.addEventListener("click", () => {
-  if (currentQr === null || currentIsSample) {
-    return;
-  }
-
-  const svg = toSvg(currentQr, state.size);
-  saveBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), "qr-code.svg");
+copySvgButton.addEventListener("click", () => {
+  void copySvg();
 });
 
-downloadPngButton.addEventListener("click", () => {
-  if (currentQr === null || currentIsSample) {
-    return;
-  }
-
-  const canvas = document.createElement("canvas");
-
-  try {
-    drawToCanvas(currentQr, canvas, state.size);
-  } catch {
-    status.textContent = "Could not render the PNG in this browser.";
-    return;
-  }
-
-  canvas.toBlob((blob) => {
-    if (blob === null) {
-      status.textContent = "Could not create the PNG in this browser.";
-      return;
-    }
-
-    saveBlob(blob, "qr-code.png");
-  }, "image/png");
+copyPngButton.addEventListener("click", () => {
+  void copyPng();
 });
 
 const initialText = new URLSearchParams(window.location.search).get("text");

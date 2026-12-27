@@ -666,7 +666,7 @@ input[type="range"]::-moz-range-thumb {
   color: var(--fg);
 }
 
-.downloads {
+.actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.6rem;
@@ -759,7 +759,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 @media (max-width: 380px) {
-  .downloads {
+  .actions {
     grid-template-columns: 1fr;
   }
 }

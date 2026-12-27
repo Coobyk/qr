@@ -2,13 +2,13 @@
 
 A tiny, browser-only QR code generator. **[qr.coobyk.com](https://qr.coobyk.com)**
 
-Paste a link or some text, tweak the size, quiet zone, and colors, then download a crisp PNG or SVG. Everything
+Paste a link or some text, tweak the size, quiet zone, and colors, then copy the QR as a PNG image or SVG markup. Everything
 runs client-side — no accounts, no uploads, no tracking.
 
 ## Features
 
 - Text or URL input with live preview
-- PNG + SVG downloads at 128–1024 px
+- Copy the QR as a PNG image or as SVG markup (128–1024 px)
 - Adjustable quiet zone (0–8 modules) and error correction level (L/M/Q/H)
 - Foreground/background colors, monochrome presets, transparent background
 - Low-contrast warning and friendly errors for oversized payloads
@@ -30,7 +30,7 @@ bun run dev        # build + serve dist/ on http://localhost:4173 with rebuild-o
 bun run build      # → dist/
 bun run preview    # serve dist/ without watching
 bun test           # unit tests (matrix, SVG, contrast, real jsQR decode round-trips)
-bun run smoke      # build + headless Chromium end-to-end check (downloads, mobile, decode PNG)
+bun run smoke      # build + headless Chromium end-to-end check (clipboard copy, mobile, decode PNG)
 bun run check      # typecheck + tests + build
 ```
 
@@ -81,7 +81,7 @@ gh secret set CLOUDFLARE_ACCOUNT_ID --repo Coobyk/qr
 
 ```
 index.html              page markup
-src/app.ts              DOM wiring, state, downloads
+src/app.ts              DOM wiring, state, clipboard copy
 src/qr.ts               QR encoding, SVG + canvas rendering, color helpers
 src/styles.css          monochrome pixel theme
 public/                 favicon, fonts, robots.txt, Cloudflare _headers
