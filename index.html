@@ -114,6 +114,30 @@
             </div>
           </div>
 
+          <div class="control" role="group" aria-labelledby="style-label">
+            <div class="control-head">
+              <span class="control-label" id="style-label">Style</span>
+            </div>
+            <div class="chips" id="shape-chips" role="group" aria-label="Module shape">
+              <button type="button" class="chip" data-shape="square" aria-pressed="true">Squares</button>
+              <button type="button" class="chip" data-shape="rounded" aria-pressed="false">Rounded</button>
+              <button type="button" class="chip" data-shape="dots" aria-pressed="false">Dots</button>
+            </div>
+            <label class="check">
+              <input type="checkbox" id="gradient" />
+              Gradient fill
+            </label>
+            <div class="color-field" id="gradient-field" hidden>
+              <span class="color-swatch">
+                <input type="color" id="gradient-end" value="#3b82f6" />
+              </span>
+              <span class="color-meta">
+                <label class="color-label" for="gradient-end">Gradient end</label>
+                <span class="color-value" id="gradient-end-value">#3b82f6</span>
+              </span>
+            </div>
+          </div>
+
           <div class="control-pair">
             <div class="control">
               <div class="control-head">
@@ -179,6 +203,30 @@
               <input type="checkbox" id="transparent" />
               Transparent background
             </label>
+          </div>
+
+          <div class="control" role="group" aria-labelledby="logo-label">
+            <div class="control-head">
+              <span class="control-label" id="logo-label">Logo</span>
+              <span class="control-value" id="logo-name">None</span>
+            </div>
+            <div class="actions">
+              <label class="btn logo-pick">
+                Choose image
+                <input
+                  class="visually-hidden"
+                  type="file"
+                  id="logo-input"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                />
+              </label>
+              <button type="button" class="btn" id="logo-remove" disabled>Remove</button>
+            </div>
+            <label class="check">
+              <input type="checkbox" id="logo-theme" checked />
+              Theme to QR color
+            </label>
+            <p class="hint">Transparent PNG or SVG works best. Adding a logo raises error correction to H.</p>
           </div>
         </form>
       </section>

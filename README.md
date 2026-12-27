@@ -11,6 +11,9 @@ runs client-side — no accounts, no uploads, no tracking.
 - Copy the QR as a PNG image or as SVG markup (128–1024 px)
 - Adjustable quiet zone (0–8 modules) and error correction level (L/M/Q/H)
 - Foreground/background colors, monochrome presets, transparent background
+- Module shapes (squares, rounded, dots) and an optional diagonal gradient fill
+- Centered logo upload (PNG/JPEG/WebP/SVG), themed to the QR ink color or kept as-is;
+  error correction is raised to H automatically
 - Low-contrast warning and friendly errors for oversized payloads
 - Shareable `?text=` deep links
 - Monochrome pixel UI matching [coobyk.com](https://coobyk.com), fully responsive

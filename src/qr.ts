@@ -17,11 +17,19 @@ export const BYTE_CAPACITY: Record<ErrorCorrectionLevel, number> = {
   H: 1273,
 };
 
+export const MODULE_SHAPES = ["square", "rounded", "dots"] as const;
+export type ModuleShape = (typeof MODULE_SHAPES)[number];
+
+export const LOGO_FRACTION = 0.2;
+export const LOGO_PAD_RATIO = 1.24;
+
 export interface QrStyle {
   foreground: string;
   background: string;
   transparent: boolean;
   margin: number;
+  shape: ModuleShape;
+  gradientEnd: string | null;
 }
 
 export interface QrOptions {
@@ -30,6 +38,8 @@ export interface QrOptions {
   background?: string;
   transparent?: boolean;
   margin?: number;
+  shape?: ModuleShape;
+  gradientEnd?: string | null;
 }
 
 export interface QrCode {
@@ -40,6 +50,31 @@ export interface QrCode {
   size: number;
   modules: boolean[];
   style: QrStyle;
+}
+
+export interface LogoPlacement {
+  logo: { x: number; y: number; size: number };
+  pad: { x: number; y: number; size: number; radius: number };
+}
+
+export type LogoImage = HTMLImageElement | HTMLCanvasElement;
+
+export interface SvgLogo {
+  href: string;
+  fraction?: number;
+}
+
+export interface SvgOptions {
+  logo?: SvgLogo;
+}
+
+export interface CanvasLogo {
+  image: LogoImage;
+  fraction?: number;
+}
+
+export interface CanvasOptions {
+  logo?: CanvasLogo;
 }
 
 export class QrInputError extends Error {
@@ -110,7 +145,12 @@ export function createQrCode(text: string, options: QrOptions = {}): QrCode {
   const foreground = normalizeHexColor(options.foreground ?? "#000000", "#000000");
   const background = normalizeHexColor(options.background ?? "#ffffff", "#ffffff");
   const transparent = options.transparent === true;
-  const style: QrStyle = { foreground, background, transparent, margin };
+  const shape = options.shape !== undefined && MODULE_SHAPES.includes(options.shape) ? options.shape : "square";
+  const gradientEnd =
+    options.gradientEnd === undefined || options.gradientEnd === null
+      ? null
+      : normalizeHexColor(options.gradientEnd, foreground);
+  const style: QrStyle = { foreground, background, transparent, margin, shape, gradientEnd };
 
   const byteLength = textEncoder.encode(text).length;
 
@@ -167,38 +207,135 @@ export function isDarkAt(qr: QrCode, row: number, col: number): boolean {
   return qr.modules[row * qr.size + col] === true;
 }
 
-export function toSvgPath(qr: QrCode): string {
-  const runs: string[] = [];
+export function isFinderModule(qr: QrCode, row: number, col: number): boolean {
+  const localRow = row - qr.style.margin;
+  const localCol = col - qr.style.margin;
+
+  if (localRow < 0 || localCol < 0 || localRow >= qr.moduleCount || localCol >= qr.moduleCount) {
+    return false;
+  }
+
+  const top = localRow < 7;
+  const bottom = localRow >= qr.moduleCount - 7;
+  const left = localCol < 7;
+  const right = localCol >= qr.moduleCount - 7;
+
+  return (top && left) || (top && right) || (bottom && left);
+}
+
+function roundToHundredths(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function roundedRectPath(x: number, y: number, width: number, height: number, radius: number): string {
+  const corner = Math.max(0, Math.min(radius, width / 2, height / 2));
+
+  if (corner === 0) {
+    return `M${x} ${y}h${width}v${height}h-${width}z`;
+  }
+
+  const horizontal = width - corner * 2;
+  const vertical = height - corner * 2;
+
+  return [
+    `M${x + corner} ${y}`,
+    `h${horizontal}`,
+    `a${corner} ${corner} 0 0 1 ${corner} ${corner}`,
+    `v${vertical}`,
+    `a${corner} ${corner} 0 0 1 -${corner} ${corner}`,
+    `h-${horizontal}`,
+    `a${corner} ${corner} 0 0 1 -${corner} -${corner}`,
+    `v-${vertical}`,
+    `a${corner} ${corner} 0 0 1 ${corner} -${corner}`,
+    "z",
+  ].join("");
+}
+
+function circlePath(centerX: number, centerY: number, radius: number): string {
+  return `M${centerX - radius} ${centerY}a${radius} ${radius} 0 1 0 ${radius * 2} 0a${radius} ${radius} 0 1 0 -${radius * 2} 0z`;
+}
+
+export function toModulePath(qr: QrCode): string {
+  const parts: string[] = [];
+
+  if (qr.style.shape === "square") {
+    for (let row = 0; row < qr.size; row += 1) {
+      let col = 0;
+
+      while (col < qr.size) {
+        if (!isDarkAt(qr, row, col) || isFinderModule(qr, row, col)) {
+          col += 1;
+          continue;
+        }
+
+        let end = col + 1;
+
+        while (end < qr.size && isDarkAt(qr, row, end) && !isFinderModule(qr, row, end)) {
+          end += 1;
+        }
+
+        const width = end - col;
+        parts.push(`M${col} ${row}h${width}v1h-${width}z`);
+        col = end;
+      }
+    }
+
+    return parts.join("");
+  }
 
   for (let row = 0; row < qr.size; row += 1) {
-    let col = 0;
-
-    while (col < qr.size) {
-      if (!isDarkAt(qr, row, col)) {
-        col += 1;
+    for (let col = 0; col < qr.size; col += 1) {
+      if (!isDarkAt(qr, row, col) || isFinderModule(qr, row, col)) {
         continue;
       }
 
-      let end = col + 1;
-
-      while (end < qr.size && isDarkAt(qr, row, end)) {
-        end += 1;
-      }
-
-      const width = end - col;
-      runs.push(`M${col} ${row}h${width}v1h-${width}z`);
-      col = end;
+      parts.push(
+        qr.style.shape === "rounded"
+          ? roundedRectPath(col, row, 1, 1, 0.25)
+          : circlePath(col + 0.5, row + 0.5, 0.47),
+      );
     }
   }
 
-  return runs.join("");
+  return parts.join("");
 }
 
-export function toSvg(qr: QrCode, pixelSize?: number): string {
+export function toFinderPath(qr: QrCode): string {
+  const radii: [number, number, number] =
+    qr.style.shape === "square" ? [0, 0, 0] : qr.style.shape === "rounded" ? [1.6, 1, 0.7] : [2.1, 1.5, 0.8];
+  const origins: Array<[number, number]> = [
+    [qr.style.margin, qr.style.margin],
+    [qr.style.margin, qr.style.margin + qr.moduleCount - 7],
+    [qr.style.margin + qr.moduleCount - 7, qr.style.margin],
+  ];
+
+  return origins
+    .map(([x, y]) =>
+      [
+        roundedRectPath(x, y, 7, 7, radii[0]),
+        roundedRectPath(x + 1, y + 1, 5, 5, radii[1]),
+        roundedRectPath(x + 2, y + 2, 3, 3, radii[2]),
+      ].join(""),
+    )
+    .join("");
+}
+
+export function logoGeometry(size: number, fraction = LOGO_FRACTION): LogoPlacement {
+  const span = size * fraction;
+  const padSpan = span * LOGO_PAD_RATIO;
+
+  return {
+    logo: { x: (size - span) / 2, y: (size - span) / 2, size: span },
+    pad: { x: (size - padSpan) / 2, y: (size - padSpan) / 2, size: padSpan, radius: padSpan * 0.16 },
+  };
+}
+
+export function toSvg(qr: QrCode, pixelSize?: number, options: SvgOptions = {}): string {
+  const rendering = qr.style.shape === "square" ? "crispEdges" : "geometricPrecision";
   const attributes = [
     'xmlns="http://www.w3.org/2000/svg"',
     `viewBox="0 0 ${qr.size} ${qr.size}"`,
-    'shape-rendering="crispEdges"',
+    `shape-rendering="${rendering}"`,
     'role="img"',
     'aria-label="QR code"',
   ];
@@ -209,12 +346,39 @@ export function toSvg(qr: QrCode, pixelSize?: number): string {
   }
 
   const parts = [`<svg ${attributes.join(" ")}>`];
+  const gradientEnd = qr.style.gradientEnd;
+  const fill = gradientEnd === null ? qr.style.foreground : "url(#qr-gradient)";
+
+  if (gradientEnd !== null) {
+    parts.push(
+      `<defs><linearGradient id="qr-gradient" x1="0" y1="0" x2="1" y2="1">` +
+        `<stop offset="0" stop-color="${qr.style.foreground}"/>` +
+        `<stop offset="1" stop-color="${gradientEnd}"/>` +
+        `</linearGradient></defs>`,
+    );
+  }
 
   if (!qr.style.transparent) {
     parts.push(`<rect width="${qr.size}" height="${qr.size}" fill="${qr.style.background}"/>`);
   }
 
-  parts.push(`<path fill="${qr.style.foreground}" d="${toSvgPath(qr)}"/>`);
+  parts.push(
+    `<path fill="${fill}" fill-rule="evenodd" d="${toModulePath(qr)}${toFinderPath(qr)}"/>`,
+  );
+
+  if (options.logo !== undefined) {
+    const placement = logoGeometry(qr.size, options.logo.fraction);
+    const { pad, logo } = placement;
+    parts.push(
+      `<rect x="${roundToHundredths(pad.x)}" y="${roundToHundredths(pad.y)}" ` +
+        `width="${roundToHundredths(pad.size)}" height="${roundToHundredths(pad.size)}" ` +
+        `rx="${roundToHundredths(pad.radius)}" fill="${qr.style.background}"/>`,
+      `<image href="${options.logo.href}" x="${roundToHundredths(logo.x)}" y="${roundToHundredths(logo.y)}" ` +
+        `width="${roundToHundredths(logo.size)}" height="${roundToHundredths(logo.size)}" ` +
+        `preserveAspectRatio="xMidYMid meet"/>`,
+    );
+  }
+
   parts.push("</svg>");
 
   return parts.join("");
@@ -230,7 +394,12 @@ export function moduleEdges(size: number, pixelSize: number): number[] {
   return edges;
 }
 
-export function drawToCanvas(qr: QrCode, canvas: HTMLCanvasElement, pixelSize: number): void {
+export function drawToCanvas(
+  qr: QrCode,
+  canvas: HTMLCanvasElement,
+  pixelSize: number,
+  options: CanvasOptions = {},
+): void {
   const canvasSize = Math.max(1, Math.round(pixelSize));
   canvas.width = canvasSize;
   canvas.height = canvasSize;
@@ -248,33 +417,50 @@ export function drawToCanvas(qr: QrCode, canvas: HTMLCanvasElement, pixelSize: n
     context.fillRect(0, 0, canvasSize, canvasSize);
   }
 
-  context.fillStyle = qr.style.foreground;
+  context.save();
+  context.scale(canvasSize / qr.size, canvasSize / qr.size);
 
-  const edges = moduleEdges(qr.size, canvasSize);
+  const gradientEnd = qr.style.gradientEnd;
 
-  for (let row = 0; row < qr.size; row += 1) {
-    const y0 = edges[row] ?? 0;
-    const y1 = edges[row + 1] ?? canvasSize;
-    let col = 0;
+  if (gradientEnd === null) {
+    context.fillStyle = qr.style.foreground;
+  } else {
+    const gradient = context.createLinearGradient(0, 0, qr.size, qr.size);
+    gradient.addColorStop(0, qr.style.foreground);
+    gradient.addColorStop(1, gradientEnd);
+    context.fillStyle = gradient;
+  }
 
-    while (col < qr.size) {
-      if (!isDarkAt(qr, row, col)) {
-        col += 1;
-        continue;
-      }
+  context.fill(new Path2D(`${toModulePath(qr)}${toFinderPath(qr)}`), "evenodd");
 
-      let end = col + 1;
+  if (options.logo !== undefined) {
+    const { pad, logo } = logoGeometry(qr.size, options.logo.fraction);
 
-      while (end < qr.size && isDarkAt(qr, row, end)) {
-        end += 1;
-      }
+    context.fillStyle = qr.style.background;
+    context.beginPath();
+    context.roundRect(pad.x, pad.y, pad.size, pad.size, pad.radius);
+    context.fill();
 
-      const x0 = edges[col] ?? 0;
-      const x1 = edges[end] ?? canvasSize;
-      context.fillRect(x0, y0, x1 - x0, y1 - y0);
-      col = end;
+    const image = options.logo.image;
+    const naturalWidth = image instanceof HTMLImageElement ? image.naturalWidth : image.width;
+    const naturalHeight = image instanceof HTMLImageElement ? image.naturalHeight : image.height;
+
+    if (naturalWidth > 0 && naturalHeight > 0) {
+      const scale = Math.min(logo.size / naturalWidth, logo.size / naturalHeight);
+      const drawWidth = naturalWidth * scale;
+      const drawHeight = naturalHeight * scale;
+
+      context.drawImage(
+        image,
+        logo.x + (logo.size - drawWidth) / 2,
+        logo.y + (logo.size - drawHeight) / 2,
+        drawWidth,
+        drawHeight,
+      );
     }
   }
+
+  context.restore();
 }
 
 function hexToChannel(pair: string): number {

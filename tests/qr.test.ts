@@ -6,10 +6,13 @@ import {
   contrastRatio,
   createQrCode,
   isDarkAt,
+  isFinderModule,
+  logoGeometry,
   moduleEdges,
   normalizeHexColor,
+  toFinderPath,
+  toModulePath,
   toSvg,
-  toSvgPath,
   type QrCode,
 } from "../src/qr.ts";
 
@@ -172,7 +175,7 @@ describe("toSvg", () => {
     expect(svg).toStartWith(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${qr.size} ${qr.size}"`);
     expect(svg).toContain('shape-rendering="crispEdges"');
     expect(svg).toContain(`<rect width="${qr.size}" height="${qr.size}" fill="#eeeeee"/>`);
-    expect(svg).toContain(`<path fill="#111111" d="`);
+    expect(svg).toContain(`<path fill="#111111" fill-rule="evenodd" d="`);
     expect(svg).not.toContain("width=\"512\"");
   });
 
@@ -192,17 +195,73 @@ describe("toSvg", () => {
     expect(svg).toContain("<path");
   });
 
-  test("path data only covers dark modules", () => {
+  test("module path paints every non-finder dark module", () => {
     const qr = createQrCode("path", { margin: 1 });
-    const path = toSvgPath(qr);
-    const darkCount = qr.modules.filter(Boolean).length;
+    const path = toModulePath(qr);
     let painted = 0;
 
     for (const match of path.matchAll(/M(\d+) (\d+)h(\d+)v1h-\d+z/g)) {
       painted += Number(match[3]);
     }
 
-    expect(painted).toBe(darkCount);
+    let expected = 0;
+
+    for (let row = 0; row < qr.size; row += 1) {
+      for (let col = 0; col < qr.size; col += 1) {
+        if (isDarkAt(qr, row, col) && !isFinderModule(qr, row, col)) {
+          expected += 1;
+        }
+      }
+    }
+
+    expect(painted).toBe(expected);
+    expect(expected).toBeGreaterThan(0);
+  });
+
+  test("shapes change the module and finder geometry", () => {
+    const square = createQrCode("shapes", { shape: "square", margin: 4 });
+    const rounded = createQrCode("shapes", { shape: "rounded", margin: 4 });
+    const dots = createQrCode("shapes", { shape: "dots", margin: 4 });
+
+    expect(rounded.style.shape).toBe("rounded");
+    expect(toModulePath(square)).not.toContain("a");
+    expect(toModulePath(rounded)).toContain("a");
+    expect(toModulePath(dots)).toContain("a");
+    expect(toFinderPath(square)).toContain("M4 4h7v7h-7z");
+    expect(toFinderPath(rounded)).toContain("a");
+    expect(toFinderPath(dots)).toContain("a");
+    expect(toSvg(rounded)).toContain('shape-rendering="geometricPrecision"');
+    expect(toSvg(square)).toContain('shape-rendering="crispEdges"');
+  });
+});
+
+describe("gradients and logos", () => {
+  test("adds a linear gradient when gradientEnd is set", () => {
+    const qr = createQrCode("gradient", { foreground: "#111111", gradientEnd: "#3366ff" });
+    const svg = toSvg(qr);
+
+    expect(svg).toContain('<linearGradient id="qr-gradient"');
+    expect(svg).toContain('<stop offset="0" stop-color="#111111"/>');
+    expect(svg).toContain('<stop offset="1" stop-color="#3366ff"/>');
+    expect(svg).toContain('fill="url(#qr-gradient)"');
+    expect(createQrCode("gradient").style.gradientEnd).toBeNull();
+  });
+
+  test("embeds a centred logo with a background pad", () => {
+    const qr = createQrCode("logo", { background: "#ffffff", margin: 4 });
+    const svg = toSvg(qr, 512, { logo: { href: "data:image/png;base64,AAAA" } });
+    const placement = logoGeometry(qr.size);
+
+    expect(svg).toContain('<image href="data:image/png;base64,AAAA"');
+    expect(svg).toContain('preserveAspectRatio="xMidYMid meet"');
+    expect(placement.logo.x + placement.logo.size / 2).toBeCloseTo(qr.size / 2, 6);
+    expect(placement.pad.x + placement.pad.size / 2).toBeCloseTo(qr.size / 2, 6);
+    expect(placement.pad.size).toBeGreaterThan(placement.logo.size);
+    expect(svg).toContain(`width="${Math.round(placement.logo.size * 100) / 100}"`);
+  });
+
+  test("omits logo markup when no logo is supplied", () => {
+    expect(toSvg(createQrCode("no logo"))).not.toContain("<image");
   });
 });
 

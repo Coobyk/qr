@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import jsQR from "jsqr";
-import { chromium } from "playwright";
+import { chromium, type Page } from "playwright";
 import { startStaticServer } from "./server.ts";
 
 const root = path.resolve(import.meta.dir, "..");
@@ -35,6 +35,32 @@ async function locateChromium(): Promise<string | undefined> {
   }
 
   return undefined;
+}
+
+
+async function logoCenterPixel(page: Page): Promise<{ pixel: number[]; png: boolean }> {
+  return page.evaluate(async () => {
+    const href = document.querySelector("#preview svg image")?.getAttribute("href") ?? "";
+    const image = new Image();
+    image.src = href;
+    await image.decode();
+
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext("2d");
+
+    if (context === null) {
+      throw new Error("Canvas 2D context is not available");
+    }
+
+    context.drawImage(image, 0, 0);
+    const pixel = context.getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1).data;
+    return {
+      pixel: [pixel[0] ?? 0, pixel[1] ?? 0, pixel[2] ?? 0, pixel[3] ?? 0],
+      png: href.startsWith("data:image/png"),
+    };
+  });
 }
 
 async function run(): Promise<void> {
@@ -133,6 +159,53 @@ async function run(): Promise<void> {
       typography.fonts.every(Boolean),
       "Geist, Geist Mono and Geist Pixel should all be loaded",
     );
+
+    await page.click('#shape-chips [data-shape="rounded"]');
+    assert.ok(
+      (await page.locator("#preview svg path").getAttribute("d"))?.includes("a"),
+      "rounded style should use arcs",
+    );
+
+    await page.check("#gradient");
+    assert.equal(await page.locator("#gradient-field").isVisible(), true);
+    const gradientMarkup = await page.locator("#preview svg").innerHTML();
+    assert.ok(gradientMarkup.includes("<linearGradient"), "gradient should define a linearGradient");
+    assert.ok(gradientMarkup.includes('fill="url(#qr-gradient)"'));
+    await page.uncheck("#gradient");
+
+    await page.click('#shape-chips [data-shape="dots"]');
+    assert.ok(
+      (await page.locator("#preview svg path").getAttribute("d"))?.includes("a"),
+      "dots style should use arcs",
+    );
+    await page.click('#shape-chips [data-shape="square"]');
+
+    await page.setInputFiles("#logo-input", path.join(root, "tests", "fixtures", "logo.svg"));
+    await page.waitForSelector("#preview svg image");
+    assert.equal(await page.locator("#logo-name").innerText(), "logo.svg");
+    assert.match(await page.locator("#status").innerText(), /ECC H/);
+    assert.equal(
+      await page.locator('#ecc-chips [data-ecc="H"]').getAttribute("aria-pressed"),
+      "true",
+      "adding a logo should raise error correction to H",
+    );
+
+    const foregroundHex = (await page.locator("#foreground-value").textContent()) ?? "#000000";
+    const foregroundRgb = [
+      Number.parseInt(foregroundHex.slice(1, 3), 16),
+      Number.parseInt(foregroundHex.slice(3, 5), 16),
+      Number.parseInt(foregroundHex.slice(5, 7), 16),
+      255,
+    ];
+
+    const themed = await logoCenterPixel(page);
+    assert.deepEqual(themed.pixel, foregroundRgb, "themed logo should be tinted with the QR foreground");
+    assert.equal(themed.png, true, "logo should be embedded as a PNG data URL");
+
+    await page.uncheck("#logo-theme");
+    const plain = await logoCenterPixel(page);
+    assert.deepEqual(plain.pixel, [255, 0, 0, 255], "unthemed logo keeps its own color");
+    await page.check("#logo-theme");
 
     await page.fill("#content", "a".repeat(8000));
     await page.waitForSelector("#preview-error:not([hidden])");
@@ -257,6 +330,7 @@ async function run(): Promise<void> {
     console.log("Smoke check passed:");
     console.log("  · page renders and generates a QR code from input");
     console.log("  · ECC, size, margin, color presets, transparency, contrast warning all work");
+    console.log("  · rounded/dots shapes, gradient fill and centered logo (tinted to the QR color) work");
     console.log("  · Copy SVG puts a well-formed 1024px SVG on the clipboard");
     console.log("  · Copy PNG puts a 1024×1024 PNG on the clipboard that decodes back to the input text");
     console.log("  · ?text= deep link prefills the input");

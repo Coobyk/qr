@@ -1,5 +1,6 @@
 import {
   ERROR_CORRECTION_LEVELS,
+  MODULE_SHAPES,
   QrInputError,
   contrastRatio,
   createQrCode,
@@ -7,6 +8,7 @@ import {
   normalizeHexColor,
   toSvg,
   type ErrorCorrectionLevel,
+  type ModuleShape,
   type QrCode,
 } from "./qr.ts";
 
@@ -52,6 +54,23 @@ const status = queryElement<HTMLParagraphElement>("#status");
 const copyPngButton = queryElement<HTMLButtonElement>("#copy-png");
 const copySvgButton = queryElement<HTMLButtonElement>("#copy-svg");
 const copyFeedback = queryElement<HTMLParagraphElement>("#copy-feedback");
+const shapeChips = Array.from(document.querySelectorAll<HTMLButtonElement>("#shape-chips .chip"));
+const gradientInput = queryElement<HTMLInputElement>("#gradient");
+const gradientField = queryElement<HTMLDivElement>("#gradient-field");
+const gradientEndInput = queryElement<HTMLInputElement>("#gradient-end");
+const gradientEndValue = queryElement<HTMLSpanElement>("#gradient-end-value");
+const logoInput = queryElement<HTMLInputElement>("#logo-input");
+const logoThemeInput = queryElement<HTMLInputElement>("#logo-theme");
+const logoRemoveButton = queryElement<HTMLButtonElement>("#logo-remove");
+const logoName = queryElement<HTMLSpanElement>("#logo-name");
+
+interface LogoState {
+  name: string;
+  image: HTMLImageElement;
+  canvases: Map<string, HTMLCanvasElement>;
+}
+
+let logo: LogoState | null = null;
 
 interface GeneratorState {
   text: string;
@@ -61,6 +80,21 @@ interface GeneratorState {
   foreground: string;
   background: string;
   transparent: boolean;
+  shape: ModuleShape;
+  gradient: boolean;
+  gradientEnd: string;
+  logoThemed: boolean;
+}
+
+function defaultShape(): ModuleShape {
+  const pressed = shapeChips.find((chip) => chip.getAttribute("aria-pressed") === "true");
+  const candidate = pressed?.dataset.shape;
+
+  if (candidate !== undefined && (MODULE_SHAPES as readonly string[]).includes(candidate)) {
+    return candidate as ModuleShape;
+  }
+
+  return "square";
 }
 
 function defaultErrorCorrection(): ErrorCorrectionLevel {
@@ -82,6 +116,10 @@ const state: GeneratorState = {
   foreground: normalizeHexColor(foregroundInput.value, "#000000"),
   background: normalizeHexColor(backgroundInput.value, "#ffffff"),
   transparent: transparentInput.checked,
+  shape: defaultShape(),
+  gradient: gradientInput.checked,
+  gradientEnd: normalizeHexColor(gradientEndInput.value, "#3b82f6"),
+  logoThemed: logoThemeInput.checked,
 };
 
 let currentQr: QrCode | null = null;
@@ -113,6 +151,13 @@ function updateControls(): void {
     preset.setAttribute("aria-pressed", String(matches));
   }
 
+  for (const chip of shapeChips) {
+    chip.setAttribute("aria-pressed", String(chip.dataset.shape === state.shape));
+  }
+
+  gradientField.hidden = !state.gradient;
+  gradientEndValue.textContent = state.gradientEnd;
+
   const contrast = contrastRatio(state.foreground, state.background);
   contrastValue.textContent = `${formatContrast(contrast)}:1`;
   contrastWarning.hidden = contrast >= 3;
@@ -133,6 +178,8 @@ function render(): void {
       foreground: state.foreground,
       background: state.background,
       transparent: state.transparent,
+      shape: state.shape,
+      gradientEnd: state.gradient ? state.gradientEnd : null,
     });
   } catch (error) {
     currentQr = null;
@@ -154,7 +201,7 @@ function render(): void {
   preview.hidden = false;
   previewError.hidden = true;
   status.hidden = false;
-  preview.innerHTML = toSvg(qr);
+  preview.innerHTML = toSvg(qr, undefined, logoOptions());
   preview.classList.toggle("is-sample", isSample);
   previewDims.textContent = `${qr.moduleCount} × ${qr.moduleCount}`;
 
@@ -163,6 +210,57 @@ function render(): void {
     : `v${qr.version} · ${qr.size} × ${qr.size} modules with quiet zone · ECC ${qr.errorCorrection} · ${state.size} px export`;
 
   setActionsEnabled(!isSample);
+}
+
+function logoCanvas(state: LogoState, color: string | null): HTMLCanvasElement {
+  const key = color ?? "plain";
+  const cached = state.canvases.get(key);
+
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const scale = Math.min(1, 256 / Math.max(state.image.naturalWidth, state.image.naturalHeight));
+  const width = Math.max(1, Math.round(state.image.naturalWidth * scale));
+  const height = Math.max(1, Math.round(state.image.naturalHeight * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+
+  const context = canvas.getContext("2d");
+
+  if (context === null) {
+    throw new Error("Canvas 2D context is not available in this browser.");
+  }
+
+  context.drawImage(state.image, 0, 0, width, height);
+
+  if (color !== null) {
+    context.globalCompositeOperation = "source-in";
+    context.fillStyle = color;
+    context.fillRect(0, 0, width, height);
+  }
+
+  state.canvases.set(key, canvas);
+  return canvas;
+}
+
+function currentLogoCanvas(): HTMLCanvasElement | null {
+  if (logo === null) {
+    return null;
+  }
+
+  return logoCanvas(logo, state.logoThemed ? state.foreground : null);
+}
+
+function logoOptions(): { logo?: { href: string } } {
+  const canvas = currentLogoCanvas();
+
+  if (canvas === null) {
+    return {};
+  }
+
+  return { logo: { href: canvas.toDataURL("image/png") } };
 }
 
 const COPY_FEEDBACK_MS = 3000;
@@ -206,10 +304,11 @@ async function copyPng(): Promise<void> {
   }
 
   const canvas = document.createElement("canvas");
+  const logoImage = currentLogoCanvas();
   let png: Promise<Blob>;
 
   try {
-    drawToCanvas(currentQr, canvas, state.size);
+    drawToCanvas(currentQr, canvas, state.size, logoImage === null ? {} : { logo: { image: logoImage } });
     png = new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((blob) => {
         if (blob === null) {
@@ -323,6 +422,98 @@ transparentInput.addEventListener("change", () => {
   backgroundInput.disabled = state.transparent;
   render();
 });
+
+for (const chip of shapeChips) {
+  chip.addEventListener("click", () => {
+    const candidate = chip.dataset.shape;
+
+    if (candidate !== undefined && (MODULE_SHAPES as readonly string[]).includes(candidate)) {
+      state.shape = candidate as ModuleShape;
+      render();
+    }
+  });
+}
+
+gradientInput.addEventListener("change", () => {
+  state.gradient = gradientInput.checked;
+  render();
+});
+
+gradientEndInput.addEventListener("input", () => {
+  state.gradientEnd = normalizeHexColor(gradientEndInput.value, state.gradientEnd);
+  render();
+});
+
+logoThemeInput.addEventListener("change", () => {
+  state.logoThemed = logoThemeInput.checked;
+  render();
+});
+
+logoInput.addEventListener("change", () => {
+  const file = logoInput.files?.[0];
+
+  if (file !== undefined) {
+    void loadLogo(file);
+  }
+});
+
+logoRemoveButton.addEventListener("click", () => {
+  logo = null;
+  logoInput.value = "";
+  logoName.textContent = "None";
+  logoRemoveButton.disabled = true;
+  render();
+});
+
+async function loadLogo(file: File): Promise<void> {
+  if (!file.type.startsWith("image/")) {
+    showFeedback("That file isn't an image.");
+    logoInput.value = "";
+    return;
+  }
+
+  try {
+    const image = await decodeLogo(file);
+    logo = { name: file.name, image, canvases: new Map() };
+    logoName.textContent = file.name;
+    logoRemoveButton.disabled = false;
+
+    if (state.errorCorrection === "L" || state.errorCorrection === "M") {
+      state.errorCorrection = "H";
+    }
+
+    render();
+    showFeedback("Logo added — error correction set to H so it still scans.");
+  } catch {
+    logoInput.value = "";
+    showFeedback("Could not read that image.");
+  }
+}
+
+function decodeLogo(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+
+      if (image.naturalWidth === 0 || image.naturalHeight === 0) {
+        reject(new Error("Image has no dimensions"));
+        return;
+      }
+
+      resolve(image);
+    };
+
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Image could not be decoded"));
+    };
+
+    image.src = url;
+  });
+}
 
 copySvgButton.addEventListener("click", () => {
   void copySvg();
