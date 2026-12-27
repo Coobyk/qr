@@ -200,13 +200,13 @@ function render(): void {
 
   preview.hidden = false;
   previewError.hidden = true;
-  status.hidden = false;
+  status.hidden = isSample;
   preview.innerHTML = toSvg(qr, undefined, logoOptions());
   preview.classList.toggle("is-sample", isSample);
   previewDims.textContent = `${qr.moduleCount} × ${qr.moduleCount}`;
 
   status.textContent = isSample
-    ? "Sample preview — start typing to generate your own."
+    ? ""
     : `v${qr.version} · ${qr.size} × ${qr.size} modules with quiet zone · ECC ${qr.errorCorrection} · ${state.size} px export`;
 
   setActionsEnabled(!isSample);

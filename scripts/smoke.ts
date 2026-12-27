@@ -335,6 +335,13 @@ async function run(): Promise<void> {
     const previewBox = await page.locator("#preview-frame").boundingBox();
     assert.ok(previewBox !== null && previewBox.width > 200, "preview should be visible on mobile");
 
+    const controlsPanelBox = await page.locator(".controls-panel").boundingBox();
+    const previewPanelBox = await page.locator(".preview-panel").boundingBox();
+    assert.ok(
+      controlsPanelBox !== null && previewPanelBox !== null && controlsPanelBox.y < previewPanelBox.y,
+      "on mobile the content panel should appear above the preview",
+    );
+
     await page.screenshot({ path: path.join(artifactsDir, "mobile.png"), fullPage: true });
 
     assert.deepEqual(consoleErrors, [], "browser console should stay error free");
