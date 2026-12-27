@@ -162,7 +162,7 @@ function render(): void {
   setActionsEnabled(!isSample);
 }
 
-const COPY_FEEDBACK_MS = 3200;
+const COPY_FEEDBACK_MS = 3000;
 const copyLabels = new Map<HTMLButtonElement, string>([
   [copyPngButton, copyPngButton.textContent ?? "Copy PNG"],
   [copySvgButton, copySvgButton.textContent ?? "Copy SVG"],
