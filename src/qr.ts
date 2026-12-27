@@ -255,41 +255,160 @@ function circlePath(centerX: number, centerY: number, radius: number): string {
   return `M${centerX - radius} ${centerY}a${radius} ${radius} 0 1 0 ${radius * 2} 0a${radius} ${radius} 0 1 0 -${radius * 2} 0z`;
 }
 
-const BLOB_RADIUS = 0.5;
+const BLOB_RADIUS = 0.34;
 
-function mergedCellPath(x: number, y: number, tl: number, tr: number, br: number, bl: number): string {
-  const parts: string[] = [`M${x + tl} ${y}`];
-
-  if (tr > 0) parts.push(`H${x + 1 - tr}`, `A${tr} ${tr} 0 0 1 ${x + 1} ${y + tr}`);
-  else parts.push(`H${x + 1}`);
-
-  if (br > 0) parts.push(`V${y + 1 - br}`, `A${br} ${br} 0 0 1 ${x + 1 - br} ${y + 1}`);
-  else parts.push(`V${y + 1}`);
-
-  if (bl > 0) parts.push(`H${x + bl}`, `A${bl} ${bl} 0 0 1 ${x} ${y + 1 - bl}`);
-  else parts.push(`H${x}`);
-
-  if (tl > 0) parts.push(`V${y + tl}`, `A${tl} ${tl} 0 0 1 ${x + tl} ${y}`);
-  else parts.push(`V${y}`);
-
-  parts.push("Z");
-  return parts.join("");
+interface GridVertex {
+  x: number;
+  y: number;
 }
 
-function cornerFillet(centerX: number, centerY: number, sx: number, sy: number, radius: number): string {
-  if (sx < 0 && sy < 0) {
-    return `M${centerX - radius} ${centerY}A${radius} ${radius} 0 0 1 ${centerX} ${centerY - radius}L${centerX} ${centerY}Z`;
+interface GridEdge extends GridVertex {
+  dir: number;
+}
+
+interface BlobCorner {
+  entryX: number;
+  entryY: number;
+  exitX: number;
+  exitY: number;
+  radius: number;
+  sweep: 0 | 1;
+}
+
+function roundedLoopPath(loop: GridVertex[], radius: number): string {
+  const count = loop.length;
+  const corners: BlobCorner[] = [];
+
+  for (let index = 0; index < count; index += 1) {
+    const previous = loop[(index - 1 + count) % count] as GridVertex;
+    const current = loop[index] as GridVertex;
+    const next = loop[(index + 1) % count] as GridVertex;
+    const inX = Math.sign(current.x - previous.x);
+    const inY = Math.sign(current.y - previous.y);
+    const outX = Math.sign(next.x - current.x);
+    const outY = Math.sign(next.y - current.y);
+
+    if (inX === outX && inY === outY) {
+      continue;
+    }
+
+    const lengthIn = Math.abs(current.x - previous.x) + Math.abs(current.y - previous.y);
+    const lengthOut = Math.abs(next.x - current.x) + Math.abs(next.y - current.y);
+    const cornerRadius = Math.min(radius, lengthIn / 2, lengthOut / 2);
+    const clockwise = inX * outY - inY * outX > 0;
+
+    corners.push({
+      entryX: current.x - inX * cornerRadius,
+      entryY: current.y - inY * cornerRadius,
+      exitX: current.x + outX * cornerRadius,
+      exitY: current.y + outY * cornerRadius,
+      radius: cornerRadius,
+      sweep: clockwise ? 1 : 0,
+    });
   }
 
-  if (sx > 0 && sy < 0) {
-    return `M${centerX} ${centerY - radius}A${radius} ${radius} 0 0 1 ${centerX + radius} ${centerY}L${centerX} ${centerY}Z`;
+  if (corners.length === 0) {
+    return "";
   }
 
-  if (sx > 0 && sy > 0) {
-    return `M${centerX + radius} ${centerY}A${radius} ${radius} 0 0 1 ${centerX} ${centerY + radius}L${centerX} ${centerY}Z`;
+  const last = corners[corners.length - 1] as BlobCorner;
+  const commands: string[] = [`M${last.exitX} ${last.exitY}`];
+
+  for (const corner of corners) {
+    commands.push(`L${corner.entryX} ${corner.entryY}`);
+    commands.push(
+      `A${corner.radius} ${corner.radius} 0 0 ${corner.sweep} ${corner.exitX} ${corner.exitY}`,
+    );
   }
 
-  return `M${centerX} ${centerY + radius}A${radius} ${radius} 0 0 1 ${centerX - radius} ${centerY}L${centerX} ${centerY}Z`;
+  commands.push("Z");
+  return commands.join("");
+}
+
+export function toBlobPath(qr: QrCode): string {
+  const grid = qr.size;
+  const stride = grid + 1;
+  const vertexId = (x: number, y: number): number => y * stride + x;
+  const edgeId = (fromX: number, fromY: number, toX: number, toY: number): string =>
+    `${vertexId(fromX, fromY)}>${vertexId(toX, toY)}`;
+  const outgoing = new Map<number, GridEdge[]>();
+  const isBlob = (row: number, col: number): boolean => isDarkAt(qr, row, col) && !isFinderModule(qr, row, col);
+
+  const addEdge = (x: number, y: number, toX: number, toY: number, dir: number): void => {
+    const id = vertexId(x, y);
+    const list = outgoing.get(id) ?? [];
+    list.push({ x: toX, y: toY, dir });
+    outgoing.set(id, list);
+  };
+
+  for (let row = 0; row < grid; row += 1) {
+    for (let col = 0; col < grid; col += 1) {
+      if (!isBlob(row, col)) {
+        continue;
+      }
+
+      if (!isBlob(row - 1, col)) addEdge(col, row, col + 1, row, 0);
+      if (!isBlob(row, col + 1)) addEdge(col + 1, row, col + 1, row + 1, 1);
+      if (!isBlob(row + 1, col)) addEdge(col + 1, row + 1, col, row + 1, 2);
+      if (!isBlob(row, col - 1)) addEdge(col, row + 1, col, row, 3);
+    }
+  }
+
+  const visited = new Set<string>();
+  const parts: string[] = [];
+
+  for (const [startId, edges] of outgoing) {
+    for (const first of edges) {
+      const startX = startId % stride;
+      const startY = Math.floor(startId / stride);
+
+      if (visited.has(edgeId(startX, startY, first.x, first.y))) {
+        continue;
+      }
+
+      const loop: GridVertex[] = [];
+      let currentX = startX;
+      let currentY = startY;
+      let next: GridEdge = first;
+
+      while (true) {
+        visited.add(edgeId(currentX, currentY, next.x, next.y));
+        loop.push({ x: currentX, y: currentY });
+        currentX = next.x;
+        currentY = next.y;
+
+        if (currentX === startX && currentY === startY) {
+          break;
+        }
+
+        const options = outgoing.get(vertexId(currentX, currentY)) ?? [];
+        let chosen: GridEdge | undefined;
+
+        for (const turn of [1, 0, 3]) {
+          const wanted = (next.dir + turn) % 4;
+          chosen = options.find(
+            (option) => option.dir === wanted && !visited.has(edgeId(currentX, currentY, option.x, option.y)),
+          );
+
+          if (chosen !== undefined) {
+            break;
+          }
+        }
+
+        if (chosen === undefined) {
+          break;
+        }
+
+        next = chosen;
+      }
+
+      if (loop.length >= 4) {
+        parts.push(roundedLoopPath(loop, BLOB_RADIUS));
+      }
+    }
+  }
+
+  return parts.join("");
 }
 
 export function toModulePath(qr: QrCode): string {
@@ -320,52 +439,17 @@ export function toModulePath(qr: QrCode): string {
     return parts.join("");
   }
 
-  const rounded = qr.style.shape === "rounded";
-  const isBlobModule = (row: number, col: number): boolean =>
-    isDarkAt(qr, row, col) && !isFinderModule(qr, row, col);
+  if (qr.style.shape === "rounded") {
+    return toBlobPath(qr);
+  }
 
   for (let row = 0; row < qr.size; row += 1) {
     for (let col = 0; col < qr.size; col += 1) {
-      if (!isBlobModule(row, col)) {
+      if (!isDarkAt(qr, row, col) || isFinderModule(qr, row, col)) {
         continue;
       }
 
-      if (!rounded) {
-        parts.push(circlePath(col + 0.5, row + 0.5, 0.47));
-        continue;
-      }
-
-      const up = isBlobModule(row - 1, col);
-      const down = isBlobModule(row + 1, col);
-      const left = isBlobModule(row, col - 1);
-      const right = isBlobModule(row, col + 1);
-
-      parts.push(
-        mergedCellPath(
-          col,
-          row,
-          !up && !left ? BLOB_RADIUS : 0,
-          !up && !right ? BLOB_RADIUS : 0,
-          !down && !right ? BLOB_RADIUS : 0,
-          !down && !left ? BLOB_RADIUS : 0,
-        ),
-      );
-
-      if (up && left && !isBlobModule(row - 1, col - 1)) {
-        parts.push(cornerFillet(col, row, -1, -1, BLOB_RADIUS));
-      }
-
-      if (up && right && !isBlobModule(row - 1, col + 1)) {
-        parts.push(cornerFillet(col + 1, row, 1, -1, BLOB_RADIUS));
-      }
-
-      if (down && right && !isBlobModule(row + 1, col + 1)) {
-        parts.push(cornerFillet(col + 1, row + 1, 1, 1, BLOB_RADIUS));
-      }
-
-      if (down && left && !isBlobModule(row + 1, col - 1)) {
-        parts.push(cornerFillet(col, row + 1, -1, 1, BLOB_RADIUS));
-      }
+      parts.push(circlePath(col + 0.5, row + 0.5, 0.47));
     }
   }
 
