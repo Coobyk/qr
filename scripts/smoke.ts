@@ -92,8 +92,23 @@ async function run(): Promise<void> {
 
     assert.equal(response?.status(), 200, "index should respond 200");
     assert.match(await page.title(), /QR Generator/);
-    assert.equal(await page.locator("#preview svg").count(), 1, "sample preview should render");
-    assert.equal(await page.locator("#copy-png").isDisabled(), true, "copy buttons start disabled");
+    assert.equal(
+      await page.inputValue("#content"),
+      "https://qr.coobyk.com",
+      "content should be prefilled with the default URL",
+    );
+    assert.equal(await page.locator("#preview svg").count(), 1, "preview should render");
+    assert.equal(await page.locator("#copy-png").isDisabled(), false, "copy buttons should be enabled for the default text");
+
+    await page.fill("#content", "");
+    assert.equal(await page.locator("#copy-png").isDisabled(), true, "empty content should disable copy");
+    assert.equal(
+      await page.locator("#preview").evaluate((element) => element.classList.contains("is-sample")),
+      true,
+      "empty content should show the faded sample preview",
+    );
+    assert.equal(await page.locator("#status").isVisible(), false, "sample state should hide the status line");
+
     assert.equal(
       await page.locator("#advanced").evaluate((element) => (element as HTMLDetailsElement).open),
       false,
