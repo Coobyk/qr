@@ -143,7 +143,7 @@ function render(): void {
     previewError.textContent =
       error instanceof QrInputError ? error.message : "Something went wrong while generating this QR code.";
     previewDims.textContent = "— × —";
-    status.textContent = "No QR code to copy yet.";
+    status.hidden = true;
     setActionsEnabled(false);
     return;
   }
@@ -153,6 +153,7 @@ function render(): void {
 
   preview.hidden = false;
   previewError.hidden = true;
+  status.hidden = false;
   preview.innerHTML = toSvg(qr);
   preview.classList.toggle("is-sample", isSample);
   previewDims.textContent = `${qr.moduleCount} × ${qr.moduleCount}`;

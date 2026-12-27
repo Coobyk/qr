@@ -139,6 +139,7 @@ async function run(): Promise<void> {
     assert.match(await page.locator("#preview-error").innerText(), /2,953/);
     assert.equal(await page.locator("#copy-png").isDisabled(), true);
     assert.equal(await page.locator("#preview").isVisible(), false);
+    assert.equal(await page.locator("#status").isVisible(), false);
 
     const frameBox = await page.locator("#preview-frame").boundingBox();
     const errorBox = await page.locator("#preview-error").boundingBox();
