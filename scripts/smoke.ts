@@ -94,6 +94,18 @@ async function run(): Promise<void> {
     assert.match(await page.title(), /QR Generator/);
     assert.equal(await page.locator("#preview svg").count(), 1, "sample preview should render");
     assert.equal(await page.locator("#copy-png").isDisabled(), true, "copy buttons start disabled");
+    assert.equal(
+      await page.locator("#advanced").evaluate((element) => (element as HTMLDetailsElement).open),
+      false,
+      "advanced options should start collapsed",
+    );
+
+    await page.click("#advanced summary");
+    assert.equal(
+      await page.locator("#advanced").evaluate((element) => (element as HTMLDetailsElement).open),
+      true,
+      "advanced options should open when the summary is clicked",
+    );
 
     await page.fill("#content", payload);
     await page.waitForSelector("#copy-png:not([disabled])");

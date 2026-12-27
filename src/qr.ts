@@ -255,6 +255,43 @@ function circlePath(centerX: number, centerY: number, radius: number): string {
   return `M${centerX - radius} ${centerY}a${radius} ${radius} 0 1 0 ${radius * 2} 0a${radius} ${radius} 0 1 0 -${radius * 2} 0z`;
 }
 
+const BLOB_RADIUS = 0.5;
+
+function mergedCellPath(x: number, y: number, tl: number, tr: number, br: number, bl: number): string {
+  const parts: string[] = [`M${x + tl} ${y}`];
+
+  if (tr > 0) parts.push(`H${x + 1 - tr}`, `A${tr} ${tr} 0 0 1 ${x + 1} ${y + tr}`);
+  else parts.push(`H${x + 1}`);
+
+  if (br > 0) parts.push(`V${y + 1 - br}`, `A${br} ${br} 0 0 1 ${x + 1 - br} ${y + 1}`);
+  else parts.push(`V${y + 1}`);
+
+  if (bl > 0) parts.push(`H${x + bl}`, `A${bl} ${bl} 0 0 1 ${x} ${y + 1 - bl}`);
+  else parts.push(`H${x}`);
+
+  if (tl > 0) parts.push(`V${y + tl}`, `A${tl} ${tl} 0 0 1 ${x + tl} ${y}`);
+  else parts.push(`V${y}`);
+
+  parts.push("Z");
+  return parts.join("");
+}
+
+function cornerFillet(centerX: number, centerY: number, sx: number, sy: number, radius: number): string {
+  if (sx < 0 && sy < 0) {
+    return `M${centerX - radius} ${centerY}A${radius} ${radius} 0 0 1 ${centerX} ${centerY - radius}L${centerX} ${centerY}Z`;
+  }
+
+  if (sx > 0 && sy < 0) {
+    return `M${centerX} ${centerY - radius}A${radius} ${radius} 0 0 1 ${centerX + radius} ${centerY}L${centerX} ${centerY}Z`;
+  }
+
+  if (sx > 0 && sy > 0) {
+    return `M${centerX + radius} ${centerY}A${radius} ${radius} 0 0 1 ${centerX} ${centerY + radius}L${centerX} ${centerY}Z`;
+  }
+
+  return `M${centerX} ${centerY + radius}A${radius} ${radius} 0 0 1 ${centerX - radius} ${centerY}L${centerX} ${centerY}Z`;
+}
+
 export function toModulePath(qr: QrCode): string {
   const parts: string[] = [];
 
@@ -283,17 +320,52 @@ export function toModulePath(qr: QrCode): string {
     return parts.join("");
   }
 
+  const rounded = qr.style.shape === "rounded";
+  const isBlobModule = (row: number, col: number): boolean =>
+    isDarkAt(qr, row, col) && !isFinderModule(qr, row, col);
+
   for (let row = 0; row < qr.size; row += 1) {
     for (let col = 0; col < qr.size; col += 1) {
-      if (!isDarkAt(qr, row, col) || isFinderModule(qr, row, col)) {
+      if (!isBlobModule(row, col)) {
         continue;
       }
 
+      if (!rounded) {
+        parts.push(circlePath(col + 0.5, row + 0.5, 0.47));
+        continue;
+      }
+
+      const up = isBlobModule(row - 1, col);
+      const down = isBlobModule(row + 1, col);
+      const left = isBlobModule(row, col - 1);
+      const right = isBlobModule(row, col + 1);
+
       parts.push(
-        qr.style.shape === "rounded"
-          ? roundedRectPath(col, row, 1, 1, 0.25)
-          : circlePath(col + 0.5, row + 0.5, 0.47),
+        mergedCellPath(
+          col,
+          row,
+          !up && !left ? BLOB_RADIUS : 0,
+          !up && !right ? BLOB_RADIUS : 0,
+          !down && !right ? BLOB_RADIUS : 0,
+          !down && !left ? BLOB_RADIUS : 0,
+        ),
       );
+
+      if (up && left && !isBlobModule(row - 1, col - 1)) {
+        parts.push(cornerFillet(col, row, -1, -1, BLOB_RADIUS));
+      }
+
+      if (up && right && !isBlobModule(row - 1, col + 1)) {
+        parts.push(cornerFillet(col + 1, row, 1, -1, BLOB_RADIUS));
+      }
+
+      if (down && right && !isBlobModule(row + 1, col + 1)) {
+        parts.push(cornerFillet(col + 1, row + 1, 1, 1, BLOB_RADIUS));
+      }
+
+      if (down && left && !isBlobModule(row + 1, col - 1)) {
+        parts.push(cornerFillet(col, row + 1, -1, 1, BLOB_RADIUS));
+      }
     }
   }
 

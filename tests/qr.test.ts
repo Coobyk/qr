@@ -225,7 +225,9 @@ describe("toSvg", () => {
 
     expect(rounded.style.shape).toBe("rounded");
     expect(toModulePath(square)).not.toContain("a");
-    expect(toModulePath(rounded)).toContain("a");
+    expect(toModulePath(square)).not.toContain("A");
+    expect(toModulePath(rounded)).toContain("A0.5");
+    expect(toModulePath(rounded)).toContain("L");
     expect(toModulePath(dots)).toContain("a");
     expect(toFinderPath(square)).toContain("M4 4h7v7h-7z");
     expect(toFinderPath(rounded)).toContain("a");

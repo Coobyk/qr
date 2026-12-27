@@ -300,6 +300,52 @@ button {
   color: var(--dim);
 }
 
+/* ---------- Advanced disclosure ---------- */
+
+.advanced {
+  border-top: 1px solid var(--line);
+}
+
+.advanced-summary {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.1rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.advanced-summary::-webkit-details-marker {
+  display: none;
+}
+
+.advanced-summary::after {
+  content: "+";
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.advanced[open] .advanced-summary::after {
+  content: "−";
+}
+
+.advanced-summary:hover::after {
+  color: var(--fg-strong);
+}
+
+.advanced-hint {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--dim);
+}
+
+.advanced[open] .advanced-summary {
+  border-bottom: 1px solid var(--line);
+}
+
 /* ---------- Controls ---------- */
 
 .control {
