@@ -138,6 +138,7 @@ function render(): void {
     currentQr = null;
     currentIsSample = false;
     preview.replaceChildren();
+    preview.hidden = true;
     previewError.hidden = false;
     previewError.textContent =
       error instanceof QrInputError ? error.message : "Something went wrong while generating this QR code.";
@@ -150,6 +151,7 @@ function render(): void {
   currentQr = qr;
   currentIsSample = isSample;
 
+  preview.hidden = false;
   previewError.hidden = true;
   preview.innerHTML = toSvg(qr);
   preview.classList.toggle("is-sample", isSample);

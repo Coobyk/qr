@@ -9,6 +9,14 @@ export const SIZE_STEP = 32;
 export const MARGIN_MIN = 0;
 export const MARGIN_MAX = 8;
 
+// Byte-mode capacity of the largest QR code (version 40) at each error correction level.
+export const BYTE_CAPACITY: Record<ErrorCorrectionLevel, number> = {
+  L: 2953,
+  M: 2331,
+  Q: 1663,
+  H: 1273,
+};
+
 export interface QrStyle {
   foreground: string;
   background: string;
@@ -76,6 +84,20 @@ export function normalizeHexColor(value: string, fallback: string): string {
   return fallback;
 }
 
+function formatCount(value: number): string {
+  return value.toLocaleString("en-US");
+}
+
+function tooMuchDataMessage(byteLength: number, level: ErrorCorrectionLevel): string {
+  const best = BYTE_CAPACITY.L;
+
+  if (byteLength <= best) {
+    return `That's ${formatCount(byteLength)} bytes — too much for error correction ${level} (max ${formatCount(BYTE_CAPACITY[level])} bytes). Try error correction L, which holds up to ${formatCount(best)} bytes.`;
+  }
+
+  return `That's ${formatCount(byteLength)} bytes — a QR code holds at most ${formatCount(best)} bytes even at error correction L. Split the text into smaller pieces.`;
+}
+
 export function createQrCode(text: string, options: QrOptions = {}): QrCode {
   if (text.trim().length === 0) {
     throw new QrInputError("Enter some text or a URL to generate a QR code.");
@@ -90,6 +112,12 @@ export function createQrCode(text: string, options: QrOptions = {}): QrCode {
   const transparent = options.transparent === true;
   const style: QrStyle = { foreground, background, transparent, margin };
 
+  const byteLength = textEncoder.encode(text).length;
+
+  if (byteLength > BYTE_CAPACITY[errorCorrection]) {
+    throw new QrInputError(tooMuchDataMessage(byteLength, errorCorrection));
+  }
+
   let moduleCount: number;
   let isDark: (row: number, col: number) => boolean;
 
@@ -103,9 +131,7 @@ export function createQrCode(text: string, options: QrOptions = {}): QrCode {
     const detail = error instanceof Error ? error.message : String(error);
 
     if (detail.toLowerCase().includes("overflow")) {
-      throw new QrInputError(
-        "That is too much data for one QR code. Shorten the text or pick a lower error correction level.",
-      );
+      throw new QrInputError(tooMuchDataMessage(byteLength, errorCorrection));
     }
 
     throw new QrInputError("This text could not be encoded as a QR code.");

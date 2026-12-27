@@ -134,6 +134,26 @@ async function run(): Promise<void> {
       "Geist, Geist Mono and Geist Pixel should all be loaded",
     );
 
+    await page.fill("#content", "a".repeat(8000));
+    await page.waitForSelector("#preview-error:not([hidden])");
+    assert.match(await page.locator("#preview-error").innerText(), /2,953/);
+    assert.equal(await page.locator("#copy-png").isDisabled(), true);
+    assert.equal(await page.locator("#preview").isVisible(), false);
+
+    const frameBox = await page.locator("#preview-frame").boundingBox();
+    const errorBox = await page.locator("#preview-error").boundingBox();
+
+    assert.ok(frameBox !== null && errorBox !== null, "error and frame should be visible");
+
+    const offsetX = Math.abs(frameBox.x + frameBox.width / 2 - (errorBox.x + errorBox.width / 2));
+    const offsetY = Math.abs(frameBox.y + frameBox.height / 2 - (errorBox.y + errorBox.height / 2));
+    assert.ok(offsetX < 2 && offsetY < 2, `error message should be centered (dx=${offsetX}, dy=${offsetY})`);
+
+    await page.screenshot({ path: path.join(artifactsDir, "error-state.png"), fullPage: true });
+
+    await page.fill("#content", payload);
+    await page.waitForSelector("#copy-png:not([disabled])");
+
     await page.screenshot({ path: path.join(artifactsDir, "desktop.png"), fullPage: true });
 
     await page.click("#copy-svg");

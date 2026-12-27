@@ -97,6 +97,10 @@ button {
   outline-offset: 3px;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .skip-link {
   position: absolute;
   top: 0;
@@ -640,7 +644,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .preview-error {
-  max-width: 26ch;
+  max-width: 32ch;
   font-size: 0.875rem;
   line-height: 1.55;
   color: var(--fg);

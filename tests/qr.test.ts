@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import jsQR from "jsqr";
 import {
+  BYTE_CAPACITY,
   QrInputError,
   contrastRatio,
   createQrCode,
@@ -134,6 +135,28 @@ describe("createQrCode", () => {
 
   test("rejects payloads that do not fit in a QR code", () => {
     expect(() => createQrCode("x".repeat(5000))).toThrow(QrInputError);
+  });
+
+  test("encodes payloads right at the byte capacity limit", () => {
+    for (const level of ["L", "M", "Q", "H"] as const) {
+      const qr = createQrCode("a".repeat(BYTE_CAPACITY[level]), { errorCorrection: level });
+      expect(qr.version).toBe(40);
+    }
+  });
+
+  test("suggests a lower level when the payload would fit there", () => {
+    const payload = "a".repeat(2400);
+
+    expect(() => createQrCode(payload, { errorCorrection: "M" })).toThrow(
+      /2,400 bytes — too much for error correction M \(max 2,331 bytes\)\. Try error correction L/,
+    );
+    expect(() => createQrCode(payload, { errorCorrection: "L" })).not.toThrow();
+  });
+
+  test("explains when the payload is too large for any QR code", () => {
+    expect(() => createQrCode("a".repeat(8000), { errorCorrection: "L" })).toThrow(
+      /8,000 bytes — a QR code holds at most 2,953 bytes even at error correction L/,
+    );
   });
 });
 
