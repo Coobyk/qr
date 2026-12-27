@@ -1,4 +1,20 @@
 @font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/geist-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/geist-mono-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
   font-family: "Geist Pixel";
   font-style: normal;
   font-weight: 400;
@@ -6,28 +22,20 @@
   src: url("/fonts/geist-pixel-latin-400.woff2") format("woff2");
 }
 
-@font-face {
-  font-family: "JetBrains Mono";
-  font-style: normal;
-  font-weight: 100 800;
-  font-display: swap;
-  src: url("/fonts/jetbrains-mono-latin-wght.woff2") format("woff2");
-}
-
 :root {
   color-scheme: dark;
   --bg: #000000;
-  --bg-raised: #0a0a0a;
-  --bg-input: #0d0d0d;
+  --bg-raised: #080808;
+  --bg-input: #0c0c0c;
   --fg: #f5f5f5;
   --fg-strong: #ffffff;
   --muted: #a3a3a3;
   --dim: #737373;
-  --line: #ffffff1a;
-  --line-strong: #ffffff38;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --font-pixel: "Geist Pixel", "JetBrains Mono", ui-monospace, monospace;
+  --line: #ffffff14;
+  --line-strong: #ffffff2e;
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-pixel: "Geist Pixel", "Geist Mono", ui-monospace, monospace;
   --page-max: 72rem;
   --pad: clamp(1.1rem, 4vw, 2.75rem);
 }
@@ -55,6 +63,7 @@ body {
   background: var(--bg);
   color: var(--fg);
   font-family: var(--font-sans);
+  font-size: 1rem;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -88,18 +97,6 @@ button {
   outline-offset: 3px;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
 .skip-link {
   position: absolute;
   top: 0;
@@ -128,7 +125,7 @@ button {
   width: 100%;
   max-width: var(--page-max);
   margin-inline: auto;
-  padding: 1.15rem var(--pad);
+  padding: 1.2rem var(--pad);
 }
 
 .brand {
@@ -164,15 +161,13 @@ button {
 
 .brand-host {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.02em;
+  font-size: 0.76rem;
   color: var(--dim);
   white-space: nowrap;
 }
 
 .header-link {
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
+  font-size: 0.875rem;
   color: var(--muted);
   white-space: nowrap;
   transition: color 0.18s;
@@ -188,50 +183,34 @@ button {
   width: 100%;
   max-width: var(--page-max);
   margin-inline: auto;
-  padding: clamp(2.2rem, 6vw, 4.5rem) var(--pad) clamp(1.8rem, 3.5vw, 2.6rem);
-}
-
-.eyebrow {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--dim);
+  padding: clamp(2.4rem, 6vw, 4.8rem) var(--pad) clamp(1.8rem, 3.5vw, 2.6rem);
 }
 
 .hero-title {
-  margin-top: 0.55rem;
   font-family: var(--font-pixel);
-  font-size: clamp(4.5rem, 15vw, 9.5rem);
+  font-size: clamp(4.6rem, 15vw, 9.5rem);
   font-weight: 400;
   line-height: 0.86;
   letter-spacing: -0.02em;
   color: var(--fg-strong);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-}
-
 .hero-lead {
-  max-width: 48ch;
+  max-width: 46ch;
   margin-top: 1.1rem;
   color: var(--muted);
-  font-size: clamp(0.95rem, 1.5vw, 1.05rem);
+  font-size: clamp(1rem, 1.5vw, 1.125rem);
   line-height: 1.55;
 }
 
 .hero-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem 0.95rem;
-  margin-top: 1rem;
+  gap: 0.35rem 1rem;
+  margin-top: 1.2rem;
   list-style: none;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
+  font-size: 0.75rem;
   color: var(--dim);
 }
 
@@ -243,9 +222,15 @@ button {
 
 .hero-meta li::before {
   content: "";
-  width: 0.35rem;
-  height: 0.35rem;
+  width: 0.3rem;
+  height: 0.3rem;
   background: var(--dim);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 /* ---------- Layout ---------- */
@@ -288,31 +273,53 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.7rem 1.1rem;
+  padding: 0.75rem 1.1rem;
   border-bottom: 1px solid var(--line);
   font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--dim);
+  font-size: 0.78rem;
+  color: var(--muted);
 }
 
 .panel-bar-meta {
-  color: var(--muted);
-  letter-spacing: 0.04em;
+  color: var(--dim);
 }
 
 /* ---------- Controls ---------- */
 
 .control {
   display: grid;
-  gap: 0.6rem;
+  gap: 0.65rem;
   padding: 1rem 1.1rem 1.1rem;
   border-bottom: 1px solid var(--line);
 }
 
 .control:last-child {
   border-bottom: 0;
+}
+
+.control-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+}
+
+.control-pair .control {
+  border-bottom: 0;
+}
+
+.control-pair .control + .control {
+  border-left: 1px solid var(--line);
+}
+
+@media (max-width: 560px) {
+  .control-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .control-pair .control + .control {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
 }
 
 .control-head {
@@ -323,17 +330,16 @@ button {
 }
 
 .control-label {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--fg);
 }
 
 .control-value {
   font-family: var(--font-mono);
-  font-size: 0.74rem;
-  color: var(--fg);
+  font-size: 0.78rem;
+  color: var(--muted);
   white-space: nowrap;
 }
 
@@ -346,8 +352,8 @@ button {
   border-radius: 0;
   color: var(--fg);
   font-family: var(--font-mono);
-  font-size: 0.86rem;
-  line-height: 1.5;
+  font-size: 0.85rem;
+  line-height: 1.55;
   resize: vertical;
   transition: border-color 0.18s;
 }
@@ -382,9 +388,7 @@ button {
   background: transparent;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.78rem;
   transition:
     color 0.15s,
     background-color 0.15s,
@@ -404,7 +408,6 @@ button {
 
 .preset {
   padding: 0.36rem 0.6rem;
-  letter-spacing: 0.04em;
 }
 
 .preset-dots {
@@ -542,22 +545,20 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .color-label {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--dim);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 
 .color-value {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--fg);
   text-transform: uppercase;
 }
 
 .presets {
-  margin-top: 0.15rem;
+  margin-top: 0.1rem;
 }
 
 .check {
@@ -565,8 +566,7 @@ input[type="range"]::-moz-range-thumb {
   align-items: center;
   gap: 0.55rem;
   margin-top: 0.1rem;
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
+  font-size: 0.85rem;
   color: var(--muted);
   cursor: pointer;
   user-select: none;
@@ -620,7 +620,6 @@ input[type="range"]::-moz-range-thumb {
   background:
     repeating-conic-gradient(#ffffff0d 0% 25%, transparent 0% 50%) 0 0 / 16px 16px,
     var(--bg);
-  box-shadow: 6px 6px 0 0 #ffffff12;
 }
 
 .preview-qr {
@@ -637,13 +636,12 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .preview-qr.is-sample {
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 .preview-error {
   max-width: 26ch;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   line-height: 1.55;
   color: var(--fg);
   text-align: center;
@@ -658,9 +656,9 @@ input[type="range"]::-moz-range-thumb {
 
 .hint {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.5;
-  color: var(--muted);
+  color: var(--dim);
   overflow-wrap: anywhere;
 }
 
@@ -684,9 +682,7 @@ input[type="range"]::-moz-range-thumb {
   background: transparent;
   color: var(--fg);
   font-family: var(--font-mono);
-  font-size: 0.76rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
   transition:
     color 0.15s,
     background-color 0.15s,
@@ -734,7 +730,7 @@ input[type="range"]::-moz-range-thumb {
   padding: 1.5rem var(--pad) 2rem;
   border-top: 1px solid var(--line);
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--dim);
 }
 

@@ -20,7 +20,7 @@ runs client-side — no accounts, no uploads, no tracking.
 
 Plain HTML + CSS + TypeScript, bundled by [Bun](https://bun.sh). QR encoding is done by
 [`qrcode-generator`](https://github.com/kazuhikoarase/qrcode-generator) (MIT); SVG and canvas rendering are
-implemented in [`src/qr.ts`](src/qr.ts). Fonts (Geist Pixel, JetBrains Mono — both SIL OFL) are self-hosted.
+implemented in [`src/qr.ts`](src/qr.ts). Fonts (Geist, Geist Mono, Geist Pixel — all SIL OFL) are self-hosted.
 
 ## Development
 

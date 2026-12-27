@@ -110,6 +110,30 @@ async function run(): Promise<void> {
     await page.fill("#foreground", "#000000");
     assert.equal(await page.locator("#contrast-warning").isVisible(), false);
 
+    const typography = await page.evaluate(() => {
+      const smallText = Array.from(
+        document.querySelectorAll(".control-label, .chip, .btn, .panel-bar, .color-label, .hint, .hero-meta"),
+      );
+      const uppercase = smallText
+        .filter((element) => getComputedStyle(element).textTransform === "uppercase")
+        .map((element) => element.textContent?.trim() ?? "");
+
+      return {
+        uppercase,
+        fonts: [
+          document.fonts.check('16px "Geist"'),
+          document.fonts.check('13px "Geist Mono"'),
+          document.fonts.check('16px "Geist Pixel"'),
+        ],
+      };
+    });
+
+    assert.deepEqual(typography.uppercase, [], "small labels must not be all caps");
+    assert.ok(
+      typography.fonts.every(Boolean),
+      "Geist, Geist Mono and Geist Pixel should all be loaded",
+    );
+
     await page.screenshot({ path: path.join(artifactsDir, "desktop.png"), fullPage: true });
 
     const [svgDownload] = await Promise.all([page.waitForEvent("download"), page.click("#download-svg")]);

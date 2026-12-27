@@ -48,16 +48,15 @@
 
     <main>
       <section class="hero">
-        <p class="eyebrow">// qr generator</p>
         <h1 class="hero-title">QR</h1>
         <p class="hero-lead">
-          Paste a link or some text and get a crisp QR code. Everything is generated in your browser — nothing
-          leaves your device.
+          Paste a link or some text and get a crisp QR code. Everything runs in your browser — nothing leaves
+          your device.
         </p>
         <ul class="hero-meta" aria-label="Highlights">
           <li>no tracking</li>
           <li>no uploads</li>
-          <li>png + svg</li>
+          <li>PNG + SVG</li>
           <li>free forever</li>
         </ul>
       </section>
@@ -114,20 +113,22 @@
             </div>
           </div>
 
-          <div class="control">
-            <div class="control-head">
-              <label class="control-label" for="size">Size</label>
-              <output class="control-value" id="size-value" for="size">512 px</output>
+          <div class="control-pair">
+            <div class="control">
+              <div class="control-head">
+                <label class="control-label" for="size">Size</label>
+                <output class="control-value" id="size-value" for="size">512 px</output>
+              </div>
+              <input type="range" id="size" min="128" max="1024" step="32" value="512" />
             </div>
-            <input type="range" id="size" min="128" max="1024" step="32" value="512" />
-          </div>
 
-          <div class="control">
-            <div class="control-head">
-              <label class="control-label" for="margin">Quiet zone</label>
-              <output class="control-value" id="margin-value" for="margin">4 modules</output>
+            <div class="control">
+              <div class="control-head">
+                <label class="control-label" for="margin">Quiet zone</label>
+                <output class="control-value" id="margin-value" for="margin">4 modules</output>
+              </div>
+              <input type="range" id="margin" min="0" max="8" step="1" value="4" />
             </div>
-            <input type="range" id="margin" min="0" max="8" step="1" value="4" />
           </div>
 
           <div class="control" role="group" aria-labelledby="colors-label">
