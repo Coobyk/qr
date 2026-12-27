@@ -458,7 +458,7 @@ export function toModulePath(qr: QrCode): string {
 
 export function toFinderPath(qr: QrCode): string {
   const radii: [number, number, number] =
-    qr.style.shape === "square" ? [0, 0, 0] : qr.style.shape === "rounded" ? [3.5, 2.5, 1.5] : [2.1, 1.5, 0.8];
+    qr.style.shape === "square" ? [0, 0, 0] : qr.style.shape === "rounded" ? [0.5, 0.5, 0.5] : [2.1, 1.5, 0.8];
   const origins: Array<[number, number]> = [
     [qr.style.margin, qr.style.margin],
     [qr.style.margin, qr.style.margin + qr.moduleCount - 7],
