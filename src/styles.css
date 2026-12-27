@@ -200,9 +200,6 @@ button {
 }
 
 .hero-title {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.06em;
   margin-top: 0.55rem;
   font-family: var(--font-pixel);
   font-size: clamp(4.5rem, 15vw, 9.5rem);
@@ -212,28 +209,9 @@ button {
   color: var(--fg-strong);
 }
 
-.hero-title .cursor {
-  display: inline-block;
-  width: 0.42em;
-  height: 0.68em;
-  margin-bottom: 0.04em;
-  background: var(--fg-strong);
-  animation: blink 1.15s steps(1, end) infinite;
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-
-  .hero-title .cursor {
-    animation: none;
   }
 }
 
