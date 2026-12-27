@@ -227,7 +227,7 @@ describe("toSvg", () => {
     expect(toModulePath(square)).not.toContain("a");
     expect(toModulePath(square)).not.toContain("A");
     expect(toModulePath(rounded)).toMatch(/A0\.5 0\.5 0 0 1/);
-    expect(toModulePath(rounded)).toMatch(/A0\.22 0\.22 0 0 0/);
+    expect(toModulePath(rounded)).toMatch(/A0\.5 0\.5 0 0 0/);
     expect(toModulePath(rounded)).toContain("L");
     expect(toModulePath(dots)).toContain("a");
     expect(toFinderPath(square)).toContain("M4 4h7v7h-7z");

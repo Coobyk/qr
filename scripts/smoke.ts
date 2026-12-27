@@ -175,8 +175,46 @@ async function run(): Promise<void> {
     await page.click('#shape-chips [data-shape="rounded"]');
     const roundedPath = (await page.locator("#preview svg path").getAttribute("d")) ?? "";
     assert.match(roundedPath, /A0\.5 0\.5 0 0 1/, "rounded style should use round outer arcs");
-    assert.match(roundedPath, /A0\.22 0\.22 0 0 0/, "rounded style should use tighter inner arcs");
+    assert.match(roundedPath, /A0\.5 0\.5 0 0 0/, "rounded style should round inner corners too");
     assert.ok(roundedPath.includes("L"), "rounded blobs should include fillet lines");
+
+    const roundedCanvas = await page.evaluate(async () => {
+      const svg = document.querySelector("#preview svg");
+
+      if (svg === null) {
+        throw new Error("No preview SVG");
+      }
+
+      const image = new Image();
+      image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.outerHTML)}`;
+      await image.decode();
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 400;
+      canvas.height = 400;
+      const context = canvas.getContext("2d");
+
+      if (context === null) {
+        throw new Error("Canvas 2D context is not available");
+      }
+
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, 400, 400);
+      context.drawImage(image, 0, 0, 400, 400);
+
+      const pixels = context.getImageData(0, 0, 400, 400).data;
+      let binary = "";
+
+      for (let offset = 0; offset < pixels.length; offset += 0x4000) {
+        binary += String.fromCharCode(...pixels.subarray(offset, offset + 0x4000));
+      }
+
+      return btoa(binary);
+    });
+
+    const roundedBytes = Uint8Array.from(atob(roundedCanvas), (char) => char.charCodeAt(0));
+    const roundedDecoded = jsQR(new Uint8ClampedArray(roundedBytes.buffer), 400, 400);
+    assert.equal(roundedDecoded?.data, payload, "rounded blob style should still scan");
 
     await page.check("#gradient");
     assert.equal(await page.locator("#gradient-field").isVisible(), true);

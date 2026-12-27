@@ -256,7 +256,6 @@ function circlePath(centerX: number, centerY: number, radius: number): string {
 }
 
 const BLOB_RADIUS = 0.5;
-const BLOB_INNER_RADIUS = 0.22;
 
 interface GridVertex {
   x: number;
@@ -296,7 +295,7 @@ function roundedLoopPath(loop: GridVertex[]): string {
     const lengthIn = Math.abs(current.x - previous.x) + Math.abs(current.y - previous.y);
     const lengthOut = Math.abs(next.x - current.x) + Math.abs(next.y - current.y);
     const clockwise = inX * outY - inY * outX > 0;
-    const cornerRadius = Math.min(clockwise ? BLOB_RADIUS : BLOB_INNER_RADIUS, lengthIn / 2, lengthOut / 2);
+    const cornerRadius = Math.min(BLOB_RADIUS, lengthIn / 2, lengthOut / 2);
 
     corners.push({
       entryX: current.x - inX * cornerRadius,
@@ -459,7 +458,7 @@ export function toModulePath(qr: QrCode): string {
 
 export function toFinderPath(qr: QrCode): string {
   const radii: [number, number, number] =
-    qr.style.shape === "square" ? [0, 0, 0] : qr.style.shape === "rounded" ? [1.6, 1, 0.7] : [2.1, 1.5, 0.8];
+    qr.style.shape === "square" ? [0, 0, 0] : qr.style.shape === "rounded" ? [3.5, 2.5, 1.5] : [2.1, 1.5, 0.8];
   const origins: Array<[number, number]> = [
     [qr.style.margin, qr.style.margin],
     [qr.style.margin, qr.style.margin + qr.moduleCount - 7],
