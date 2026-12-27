@@ -1,7 +1,7 @@
 // One-time Cloudflare setup for the `qr` Pages project.
 //
 //   · ensures the `qr` Pages project exists (production branch: main)
-//   · points qr.coobyk.com at qr.pages.dev with a proxied CNAME
+//   · points qr.coobyk.com at the project's pages.dev subdomain with a proxied CNAME
 //   · attaches qr.coobyk.com as a custom domain on the Pages project
 //
 // Usage:
@@ -15,7 +15,7 @@ const PROJECT_NAME = "qr";
 const PRODUCTION_BRANCH = "main";
 const ZONE_NAME = "coobyk.com";
 const HOSTNAME = "qr.coobyk.com";
-const PAGES_HOSTNAME = "qr.pages.dev";
+const FALLBACK_PAGES_HOSTNAME = "qr.pages.dev";
 
 interface CloudflareError {
   code: number;
@@ -26,6 +26,11 @@ interface CloudflareResponse<T> {
   success: boolean;
   errors: CloudflareError[];
   result: T;
+}
+
+interface PagesProject {
+  name: string;
+  subdomain?: string;
 }
 
 const token = process.env.CLOUDFLARE_API_TOKEN ?? "";
@@ -82,21 +87,22 @@ async function resolveAccountId(): Promise<string> {
   return account.id;
 }
 
-async function ensurePagesProject(accountId: string): Promise<void> {
+async function ensurePagesProject(accountId: string): Promise<string> {
   const projectPath = `/accounts/${accountId}/pages/projects/${PROJECT_NAME}`;
-  const existing = await api<{ name: string; subdomain?: string }>(projectPath);
+  const existing = await api<PagesProject>(projectPath);
 
   if (existing.success) {
-    console.log(`Pages project "${PROJECT_NAME}" already exists.`);
-    return;
+    const subdomain = existing.result.subdomain ?? FALLBACK_PAGES_HOSTNAME;
+    console.log(`Pages project "${PROJECT_NAME}" already exists (${subdomain}).`);
+    return subdomain;
   }
 
   if (dryRun) {
     console.log(`[dry-run] Would create Pages project "${PROJECT_NAME}".`);
-    return;
+    return FALLBACK_PAGES_HOSTNAME;
   }
 
-  const created = await api<{ name: string }>(`/accounts/${accountId}/pages/projects`, {
+  const created = await api<PagesProject>(`/accounts/${accountId}/pages/projects`, {
     method: "POST",
     body: JSON.stringify({ name: PROJECT_NAME, production_branch: PRODUCTION_BRANCH }),
   });
@@ -105,7 +111,9 @@ async function ensurePagesProject(accountId: string): Promise<void> {
     fail(`Creating Pages project "${PROJECT_NAME}"`, created);
   }
 
-  console.log(`Created Pages project "${PROJECT_NAME}".`);
+  const subdomain = created.result.subdomain ?? FALLBACK_PAGES_HOSTNAME;
+  console.log(`Created Pages project "${PROJECT_NAME}" (${subdomain}).`);
+  return subdomain;
 }
 
 async function resolveZoneId(): Promise<string> {
@@ -131,7 +139,7 @@ async function resolveZoneId(): Promise<string> {
   return zone.id;
 }
 
-async function ensureDnsRecord(zoneId: string): Promise<void> {
+async function ensureDnsRecord(zoneId: string, pagesHostname: string): Promise<void> {
   const records = await api<Array<{ id: string; content: string; proxied: boolean }>>(
     `/zones/${zoneId}/dns_records?type=CNAME&name=${encodeURIComponent(HOSTNAME)}`,
   );
@@ -143,31 +151,31 @@ async function ensureDnsRecord(zoneId: string): Promise<void> {
   const existing = records.result[0];
 
   if (existing !== undefined) {
-    if (existing.content === PAGES_HOSTNAME && existing.proxied) {
-      console.log(`DNS: ${HOSTNAME} already CNAMEs to ${PAGES_HOSTNAME} (proxied).`);
+    if (existing.content === pagesHostname && existing.proxied) {
+      console.log(`DNS: ${HOSTNAME} already CNAMEs to ${pagesHostname} (proxied).`);
       return;
     }
 
     if (dryRun) {
-      console.log(`[dry-run] Would update the ${HOSTNAME} CNAME to ${PAGES_HOSTNAME} (proxied).`);
+      console.log(`[dry-run] Would update the ${HOSTNAME} CNAME to ${pagesHostname} (proxied).`);
       return;
     }
 
     const updated = await api(`/zones/${zoneId}/dns_records/${existing.id}`, {
       method: "PATCH",
-      body: JSON.stringify({ type: "CNAME", name: HOSTNAME, content: PAGES_HOSTNAME, proxied: true, ttl: 1 }),
+      body: JSON.stringify({ type: "CNAME", name: HOSTNAME, content: pagesHostname, proxied: true, ttl: 1 }),
     });
 
     if (!updated.success) {
       fail(`Updating the ${HOSTNAME} CNAME`, updated);
     }
 
-    console.log(`Updated DNS: ${HOSTNAME} → ${PAGES_HOSTNAME} (proxied).`);
+    console.log(`Updated DNS: ${HOSTNAME} → ${pagesHostname} (proxied).`);
     return;
   }
 
   if (dryRun) {
-    console.log(`[dry-run] Would create DNS CNAME ${HOSTNAME} → ${PAGES_HOSTNAME} (proxied).`);
+    console.log(`[dry-run] Would create DNS CNAME ${HOSTNAME} → ${pagesHostname} (proxied).`);
     return;
   }
 
@@ -176,7 +184,7 @@ async function ensureDnsRecord(zoneId: string): Promise<void> {
     body: JSON.stringify({
       type: "CNAME",
       name: HOSTNAME,
-      content: PAGES_HOSTNAME,
+      content: pagesHostname,
       proxied: true,
       ttl: 1,
       comment: `Cloudflare Pages project ${PROJECT_NAME}`,
@@ -187,7 +195,7 @@ async function ensureDnsRecord(zoneId: string): Promise<void> {
     fail(`Creating the ${HOSTNAME} CNAME`, created);
   }
 
-  console.log(`Created DNS: ${HOSTNAME} → ${PAGES_HOSTNAME} (proxied).`);
+  console.log(`Created DNS: ${HOSTNAME} → ${pagesHostname} (proxied).`);
 }
 
 async function ensureCustomDomain(accountId: string): Promise<void> {
@@ -223,9 +231,9 @@ async function ensureCustomDomain(accountId: string): Promise<void> {
 }
 
 const accountId = await resolveAccountId();
-await ensurePagesProject(accountId);
+const pagesHostname = await ensurePagesProject(accountId);
 const zoneId = await resolveZoneId();
-await ensureDnsRecord(zoneId);
+await ensureDnsRecord(zoneId, pagesHostname);
 await ensureCustomDomain(accountId);
 console.log("Cloudflare setup complete.");
 

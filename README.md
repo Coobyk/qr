@@ -57,9 +57,10 @@ bunx wrangler pages deploy dist --project-name=qr --branch=main
 
 ### Custom domain
 
-`qr.coobyk.com` is a custom domain on the `qr` Pages project. The DNS record is a proxied CNAME from
-`qr.coobyk.com` to `qr.pages.dev` in the `coobyk.com` zone (Pages custom domains added through the API do not
-create the DNS record themselves).
+`qr.coobyk.com` is a custom domain on the `qr` Pages project. The project's pages.dev subdomain is
+`qr-bzt.pages.dev` (`qr.pages.dev` is owned by another Cloudflare account), and the DNS record is a proxied CNAME
+from `qr.coobyk.com` to `qr-bzt.pages.dev` in the `coobyk.com` zone (Pages custom domains added through the API do
+not create the DNS record themselves).
 
 `scripts/setup-cloudflare.ts` does the one-time setup — creates the Pages project, the CNAME, and the custom
 domain attachment:
